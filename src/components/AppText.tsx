@@ -4,13 +4,16 @@ import { colors, typography } from '@/src/theme';
 
 type AppTextProps = TextProps & {
   tone?: 'default' | 'muted' | 'inverse' | 'yellow';
-  size?: 'display' | 'title' | 'heading' | 'body' | 'small' | 'tiny';
+  size?:
+    'display' | 'authTitle' | 'title' | 'heading' | 'input' | 'body' | 'small' | 'tiny';
 };
 
 const sizes = {
   display: [typography.display, typography.lineDisplay],
+  authTitle: [typography.authTitle, typography.lineAuthTitle],
   title: [typography.title, typography.lineTitle],
   heading: [typography.heading, typography.lineHeading],
+  input: [typography.input, typography.lineInput],
   body: [typography.body, typography.lineBody],
   small: [typography.small, typography.lineSmall],
   tiny: [typography.tiny, typography.lineSmall],

@@ -21,7 +21,7 @@ import {
 } from '@/src/components';
 import { getNearbyPosts } from '@/src/lib/nearby';
 import { categories, Category, NearbyPost } from '@/src/lib/types';
-import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
+import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
 type ForcedState = 'empty' | 'loading' | 'offline' | 'error' | 'location-off';
 
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: typography.family,
     fontSize: typography.small,
-    height: '100%',
+    height: layout.full,
   },
   chips: { gap: spacing.xs, padding: spacing.md },
   summary: {

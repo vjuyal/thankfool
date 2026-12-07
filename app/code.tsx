@@ -12,7 +12,7 @@ import {
 
 import { AppText, Button, Screen } from '@/src/components';
 import { supabase } from '@/src/lib/supabase';
-import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
+import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
 export default function CodeScreen() {
   const params = useLocalSearchParams<{ phone?: string }>();
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     fontSize: typography.heading,
     height: sizes.otpBox,
     textAlign: 'center',
-    width: '14%',
+    width: layout.otpBoxWidth,
   },
   codeFilled: { backgroundColor: colors.yellow },
   link: { textAlign: 'center', textDecorationLine: 'underline' },

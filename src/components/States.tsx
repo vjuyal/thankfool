@@ -11,7 +11,7 @@ import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
 
-import { border, colors, radius, sizes, spacing } from '@/src/theme';
+import { border, colors, layout, radius, sizes, spacing } from '@/src/theme';
 
 type StateProps = {
   title?: string;
@@ -167,12 +167,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.skeleton,
     borderRadius: radius.pill,
     height: spacing.sm,
-    width: '75%',
+    width: layout.skeletonLongWidth,
   },
   skeletonShort: {
     backgroundColor: colors.skeleton,
     borderRadius: radius.pill,
     height: spacing.sm,
-    width: '45%',
+    width: layout.skeletonShortWidth,
   },
 });

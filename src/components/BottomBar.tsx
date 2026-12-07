@@ -6,7 +6,7 @@ import { AppText } from './AppText';
 
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
-type Tab = 'search' | 'post' | 'chat' | 'profile';
+type Tab = 'search' | 'posts' | 'chat' | 'profile';
 
 const tabs = [
   { key: 'search', label: 'Nearby', icon: MapPin, route: '/search' },

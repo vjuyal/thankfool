@@ -8,7 +8,7 @@ export default function PostScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <AppText size="heading">Nearby</AppText>
+        <AppText size="heading">Posts</AppText>
       </View>
       <View style={styles.content}>
         <Card style={styles.locked}>
@@ -25,7 +25,7 @@ export default function PostScreen() {
           />
         </Card>
       </View>
-      <BottomBar active="post" />
+      <BottomBar active="posts" />
     </Screen>
   );
 }

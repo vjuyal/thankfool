@@ -13,7 +13,7 @@ export function ComingSoon({
   title,
   detail,
 }: {
-  active: 'post' | 'chat' | 'profile';
+  active: 'posts' | 'chat' | 'profile';
   icon: LucideIcon;
   title: string;
   detail: string;

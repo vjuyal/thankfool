@@ -12,7 +12,7 @@ import {
 
 import { AppText, Button, Card, Chip, Screen } from '@/src/components';
 import { isSupabaseConfigured, supabase } from '@/src/lib/supabase';
-import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
+import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
 function normalizePhone(raw: string) {
   const digits = raw.replace(/\D/g, '');
@@ -61,22 +61,22 @@ export default function PhoneScreen() {
       >
         <Chip icon={Gift} label="Free. Nearby." selected />
         <View style={styles.heading}>
-          <AppText size="title">Be Thankfool.</AppText>
-          <AppText size="title" style={styles.highlight}>
+          <AppText size="authTitle">Be Thankfool.</AppText>
+          <AppText size="authTitle" style={styles.highlight}>
             {"It's priceless."}
           </AppText>
         </View>
         <AppText size="small">YOUR PHONE NUMBER</AppText>
         <View style={styles.phoneRow}>
           <View style={styles.prefix}>
-            <AppText>+1</AppText>
+            <AppText size="input">+1</AppText>
           </View>
           <TextInput
             accessibilityLabel="Phone number"
             keyboardType="phone-pad"
             onChangeText={setPhone}
             placeholder="408 555 0142"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={colors.bodyMuted}
             style={styles.input}
             value={phone}
           />
@@ -105,6 +105,7 @@ export default function PhoneScreen() {
           icon={ArrowRight}
           label={sending ? 'Sending…' : 'Send code'}
           onPress={() => void sendCode()}
+          style={styles.fullWidth}
         />
       </KeyboardAvoidingView>
     </Screen>
@@ -114,8 +115,13 @@ export default function PhoneScreen() {
 const styles = StyleSheet.create({
   page: { alignItems: 'flex-start', flex: 1, gap: spacing.md, padding: spacing.lg },
   heading: { marginVertical: spacing.md },
-  highlight: { alignSelf: 'flex-start', backgroundColor: colors.yellow },
-  phoneRow: { flexDirection: 'row', gap: spacing.sm, width: '100%' },
+  highlight: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.yellow,
+    paddingHorizontal: spacing.xxs,
+    paddingVertical: spacing.xxs,
+  },
+  phoneRow: { flexDirection: 'row', gap: spacing.sm, width: layout.full },
   prefix: {
     alignItems: 'center',
     borderColor: colors.black,
@@ -132,7 +138,7 @@ const styles = StyleSheet.create({
     color: colors.black,
     flex: 1,
     fontFamily: typography.family,
-    fontSize: typography.body,
+    fontSize: typography.input,
     height: sizes.input,
     paddingHorizontal: spacing.md,
   },
@@ -153,6 +159,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     marginTop: 'auto',
-    width: '100%',
+    width: layout.full,
   },
+  fullWidth: { width: layout.full },
 });

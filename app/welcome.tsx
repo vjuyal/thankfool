@@ -1,9 +1,18 @@
 import { router } from 'expo-router';
-import { Gift, Music2, Search, Shirt, Users, Utensils, Waves } from 'lucide-react-native';
+import {
+  Droplets,
+  Gift,
+  Music2,
+  Search,
+  Shirt,
+  UserRound,
+  Users,
+  Utensils,
+} from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Chip, Screen } from '@/src/components';
-import { border, colors, spacing } from '@/src/theme';
+import { AppText, Button, PinChip, Screen } from '@/src/components';
+import { border, colors, layout, radius, sizes, spacing } from '@/src/theme';
 
 export default function WelcomeScreen() {
   const devLoginEnabled = process.env.EXPO_PUBLIC_DEV_LOGIN === 'true';
@@ -11,13 +20,24 @@ export default function WelcomeScreen() {
   return (
     <Screen>
       <View style={styles.art}>
-        <AppText size="small">THANKFOOL</AppText>
-        <View style={styles.artCloud}>
-          <Chip icon={Utensils} label="2 left" selected />
-          <Chip icon={Waves} label="Free" />
-          <Chip icon={Users} label="5" />
-          <Chip icon={Shirt} label="3" />
-          <Chip icon={Music2} label="8 PM" />
+        <View style={styles.artHeader}>
+          <AppText size="small">THANKFOOL</AppText>
+        </View>
+        <View style={styles.artMap}>
+          <View style={[styles.mapBlockSmall, layout.welcomePins.blockOne]} />
+          <View style={[styles.mapBlockLarge, layout.welcomePins.blockTwo]} />
+          <PinChip icon={Utensils} label="2 left" style={layout.welcomePins.food} />
+          <PinChip icon={Droplets} label="Free" style={layout.welcomePins.water} />
+          <PinChip icon={Users} label="5" style={layout.welcomePins.people} />
+          <PinChip icon={Shirt} label="3" style={layout.welcomePins.clothes} />
+          <PinChip
+            icon={Utensils}
+            inverted
+            label="HOT · Free"
+            style={layout.welcomePins.hot}
+          />
+          <PinChip icon={UserRound} label="Free" style={layout.welcomePins.person} />
+          <PinChip icon={Music2} label="8 PM" style={layout.welcomePins.music} />
         </View>
       </View>
       <View style={styles.copy}>
@@ -25,7 +45,7 @@ export default function WelcomeScreen() {
         <AppText size="heading" style={styles.highlight}>
           {"It's priceless."}
         </AppText>
-        <AppText tone="muted" style={styles.blurb}>
+        <AppText size="small" style={styles.blurb}>
           Food, water, clothes, company. Find it nearby. Give what you can.
         </AppText>
       </View>
@@ -58,24 +78,36 @@ export default function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   art: {
-    backgroundColor: colors.subtle,
+    backgroundColor: colors.mapBackground,
+    height: layout.welcomeArtHeight,
+  },
+  artHeader: {
     borderBottomColor: colors.black,
     borderBottomWidth: border.width,
-    height: '43%',
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
-  artCloud: {
-    alignContent: 'space-around',
+  artMap: {
     flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.lg,
-    justifyContent: 'space-around',
-    paddingVertical: spacing.lg,
+    position: 'relative',
+  },
+  mapBlockSmall: {
+    backgroundColor: colors.mapBlock,
+    borderRadius: radius.sm,
+    height: sizes.mapBlockSmall,
+    position: 'absolute',
+    width: sizes.mapBlockSmall,
+  },
+  mapBlockLarge: {
+    backgroundColor: colors.mapBlock,
+    borderRadius: radius.sm,
+    height: sizes.mapBlockLarge,
+    position: 'absolute',
+    width: sizes.mapBlockLarge,
   },
   copy: { padding: spacing.lg },
   highlight: { alignSelf: 'flex-start', backgroundColor: colors.yellow },
-  blurb: { marginTop: spacing.sm },
+  blurb: { color: colors.bodyMuted, marginTop: spacing.xxs },
   actions: { gap: spacing.sm, marginTop: 'auto', padding: spacing.lg },
   devLogin: { textAlign: 'center', textDecorationLine: 'underline' },
 });
