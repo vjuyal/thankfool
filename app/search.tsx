@@ -84,7 +84,7 @@ export default function SearchScreen() {
       <View style={styles.header}>
         <View>
           <AppText size="heading">Nearby</AppText>
-          <AppText size="small">Free things and friendly asks</AppText>
+          <AppText size="small">Things and friendly asks</AppText>
         </View>
         <Avatar size="small" verified={false} />
       </View>
@@ -102,6 +102,7 @@ export default function SearchScreen() {
         contentContainerStyle={styles.chips}
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.chipScroll}
       >
         {categories.map((item) => (
           <Chip
@@ -193,7 +194,13 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     height: layout.full,
   },
-  chips: { gap: spacing.xs, padding: spacing.md },
+  chipScroll: { flexGrow: 0, height: sizes.categoryChip },
+  chips: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    height: sizes.categoryChip,
+    paddingHorizontal: spacing.md,
+  },
   summary: {
     alignItems: 'center',
     flexDirection: 'row',

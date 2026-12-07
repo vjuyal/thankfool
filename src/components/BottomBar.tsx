@@ -47,19 +47,21 @@ function TabButton({
   route: (typeof tabs)[number]['route'];
 }) {
   return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected: active }}
-      onPress={() => router.replace(route)}
-      style={({ pressed }) => [
-        styles.tab,
-        active && styles.active,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Icon color={colors.black} size={sizes.tabIcon} strokeWidth={border.width} />
-      <AppText size="tiny">{label}</AppText>
-    </Pressable>
+    <View style={styles.tabSlot}>
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        onPress={() => router.replace(route)}
+        style={({ pressed }) => [
+          styles.tab,
+          active && styles.active,
+          pressed && styles.pressed,
+        ]}
+      >
+        <Icon color={colors.black} size={sizes.tabIcon} strokeWidth={border.width} />
+        <AppText size="tiny">{label}</AppText>
+      </Pressable>
+    </View>
   );
 }
 
@@ -83,6 +85,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.xxs,
   },
+  tabSlot: { flex: 1, marginHorizontal: spacing.xxs },
   active: { backgroundColor: colors.yellow, borderColor: colors.black },
   plus: {
     alignItems: 'center',

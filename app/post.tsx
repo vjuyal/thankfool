@@ -11,6 +11,7 @@ export default function PostScreen() {
         <AppText size="heading">Posts</AppText>
       </View>
       <View style={styles.content}>
+        <AppText size="small">Posting unlocks after your selfie.</AppText>
         <Card style={styles.locked}>
           <View style={styles.titleRow}>
             <Lock color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
@@ -32,7 +33,12 @@ export default function PostScreen() {
 
 const styles = StyleSheet.create({
   header: { padding: spacing.md },
-  content: { flex: 1, justifyContent: 'flex-end', padding: spacing.md },
+  content: {
+    flex: 1,
+    gap: spacing.sm,
+    justifyContent: 'center',
+    padding: spacing.md,
+  },
   locked: { backgroundColor: colors.yellow, gap: spacing.sm, padding: spacing.md },
   titleRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
 });

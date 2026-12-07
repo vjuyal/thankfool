@@ -20,7 +20,7 @@ export function PinChip({ icon: Icon, label, inverted, style }: PinChipProps) {
         size={sizes.pinIcon}
         strokeWidth={border.width}
       />
-      <AppText size="tiny" tone={inverted ? 'yellow' : 'default'}>
+      <AppText numberOfLines={1} size="tiny" tone={inverted ? 'yellow' : 'default'}>
         {label}
       </AppText>
     </View>

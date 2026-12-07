@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import {
+  BookOpen,
   Droplets,
   Gift,
-  Music2,
   Search,
   Shirt,
-  UserRound,
   Users,
   Utensils,
+  Wheat,
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,18 +26,42 @@ export default function WelcomeScreen() {
         <View style={styles.artMap}>
           <View style={[styles.mapBlockSmall, layout.welcomePins.blockOne]} />
           <View style={[styles.mapBlockLarge, layout.welcomePins.blockTwo]} />
-          <PinChip icon={Utensils} label="2 left" style={layout.welcomePins.food} />
-          <PinChip icon={Droplets} label="Free" style={layout.welcomePins.water} />
-          <PinChip icon={Users} label="5" style={layout.welcomePins.people} />
-          <PinChip icon={Shirt} label="3" style={layout.welcomePins.clothes} />
+          <PinChip
+            icon={Utensils}
+            label="Veg biryani · 400 m"
+            style={layout.welcomePins.biryani}
+          />
+          <PinChip
+            icon={Droplets}
+            label="Water bottles · 300 m"
+            style={layout.welcomePins.water}
+          />
+          <PinChip
+            icon={Shirt}
+            label="Warm jacket · 1 km"
+            style={layout.welcomePins.jacket}
+          />
           <PinChip
             icon={Utensils}
             inverted
-            label="HOT · Free"
-            style={layout.welcomePins.hot}
+            label="Going fast"
+            style={layout.welcomePins.fast}
           />
-          <PinChip icon={UserRound} label="Free" style={layout.welcomePins.person} />
-          <PinChip icon={Music2} label="8 PM" style={layout.welcomePins.music} />
+          <PinChip
+            icon={BookOpen}
+            label="Kids books · 900 m"
+            style={layout.welcomePins.books}
+          />
+          <PinChip
+            icon={Wheat}
+            label="Fresh bread · 600 m"
+            style={layout.welcomePins.bread}
+          />
+          <PinChip
+            icon={Users}
+            label="Walk at 8 PM · 2 going"
+            style={layout.welcomePins.walk}
+          />
         </View>
       </View>
       <View style={styles.copy}>

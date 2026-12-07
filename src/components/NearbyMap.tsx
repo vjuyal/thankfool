@@ -17,7 +17,6 @@ export function NearbyMap({ posts }: { posts: NearbyPost[] }) {
         markers={posts.map((post) => ({
           id: post.id,
           coordinates: post.approximateMapPoint,
-          title: post.title,
           tintColor: colors.yellow,
           monogram: post.kind === 'give' ? 'G' : 'N',
         }))}
@@ -46,8 +45,8 @@ const styles = StyleSheet.create({
     borderColor: colors.black,
     borderRadius: radius.pill,
     borderWidth: border.width,
-    bottom: spacing.sm,
-    left: spacing.sm,
+    bottom: spacing.xs,
+    left: spacing.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     position: 'absolute',
