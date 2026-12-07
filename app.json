@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Thankfool",
+    "slug": "thankfool",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "thankfool",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.thankfool.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-maps",
+        {
+          "requestLocationPermission": true,
+          "locationPermission": "Thankfool uses your location only to show approximate nearby distance bands."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

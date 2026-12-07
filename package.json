@@ -1,0 +1,41 @@
+{
+  "name": "thankfool",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@expo-google-fonts/bricolage-grotesque": "0.4.1",
+    "@supabase/supabase-js": "2.120.0",
+    "expo": "~58.1.1",
+    "expo-font": "~58.0.12",
+    "expo-linking": "~58.0.17",
+    "expo-maps": "~58.0.11",
+    "expo-router": "~58.0.34",
+    "expo-secure-store": "~58.0.3",
+    "expo-status-bar": "~58.0.5",
+    "lucide-react-native": "1.88.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.3",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.2"
+  },
+  "engines": {
+    "node": "^22.13.0 || ^24.3.0 || >=26.0.0"
+  }
+}
