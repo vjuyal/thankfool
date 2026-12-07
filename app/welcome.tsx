@@ -6,6 +6,8 @@ import { AppText, Button, Chip, Screen } from '@/src/components';
 import { border, colors, spacing } from '@/src/theme';
 
 export default function WelcomeScreen() {
+  const devLoginEnabled = process.env.EXPO_PUBLIC_DEV_LOGIN === 'true';
+
   return (
     <Screen>
       <View style={styles.art}>
@@ -39,6 +41,16 @@ export default function WelcomeScreen() {
           onPress={() => router.push('/phone')}
           variant="white"
         />
+        {devLoginEnabled ? (
+          <AppText
+            accessibilityRole="link"
+            onPress={() => router.push('/dev-login')}
+            size="small"
+            style={styles.devLogin}
+          >
+            Dev login
+          </AppText>
+        ) : null}
       </View>
     </Screen>
   );
@@ -65,4 +77,5 @@ const styles = StyleSheet.create({
   highlight: { alignSelf: 'flex-start', backgroundColor: colors.yellow },
   blurb: { marginTop: spacing.sm },
   actions: { gap: spacing.sm, marginTop: 'auto', padding: spacing.lg },
+  devLogin: { textAlign: 'center', textDecorationLine: 'underline' },
 });
