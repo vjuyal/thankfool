@@ -14,6 +14,8 @@ const samplePosts: NearbyPost[] = [
     timeLeft: '2 h left',
     urgency: 'Going fast',
     history: 'Gave 6 times',
+    description: 'Made too much. Fresh today, still warm. Bring a box if you can.',
+    photoCount: 3,
     distanceBand: 'Within 1 km',
     approximateMapPoint: { latitude: 37.3382, longitude: -121.8863 },
   },
@@ -111,6 +113,11 @@ const samplePosts: NearbyPost[] = [
 export async function getNearbyPosts(): Promise<NearbyPost[]> {
   await Promise.resolve();
   return [samplePosts[0], samplePosts[2], samplePosts[1], ...samplePosts.slice(3)];
+}
+
+export async function getNearbyPost(id: string): Promise<NearbyPost | undefined> {
+  await Promise.resolve();
+  return samplePosts.find((post) => post.id === id);
 }
 
 export const nearbySampleCopy = {

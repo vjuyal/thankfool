@@ -37,5 +37,5 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   header: { padding: spacing.md },
   center: { alignItems: 'center', flex: 1, gap: spacing.sm, justifyContent: 'center' },
-  signOut: { margin: spacing.md },
+  signOut: { margin: spacing.md, marginBottom: sizes.bottomBarClearance },
 });

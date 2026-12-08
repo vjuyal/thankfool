@@ -234,5 +234,10 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   results: { flex: 1 },
-  list: { gap: spacing.sm, padding: spacing.lg, paddingTop: spacing.sm },
+  list: {
+    gap: spacing.sm,
+    padding: spacing.lg,
+    paddingBottom: sizes.bottomBarClearance,
+    paddingTop: spacing.sm,
+  },
 });

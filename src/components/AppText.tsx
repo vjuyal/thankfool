@@ -13,7 +13,8 @@ type AppTextProps = TextProps & {
     | 'input'
     | 'body'
     | 'small'
-    | 'tiny';
+    | 'tiny'
+    | 'tab';
 };
 
 const sizes = {
@@ -26,6 +27,7 @@ const sizes = {
   body: [typography.body, typography.lineBody],
   small: [typography.small, typography.lineSmall],
   tiny: [typography.tiny, typography.lineSmall],
+  tab: [typography.tab, typography.lineTab],
 } as const;
 
 const tones = {

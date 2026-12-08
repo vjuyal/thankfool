@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from './AppText';
 
 import { NearbyPost } from '@/src/lib/types';
-import { border, colors, radius, spacing } from '@/src/theme';
+import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
 export function NearbyMap({ posts }: { posts: NearbyPost[] }) {
   return (
@@ -37,6 +37,7 @@ const styles = StyleSheet.create({
     borderWidth: border.width,
     flex: 1,
     margin: spacing.md,
+    marginBottom: sizes.bottomBarClearance,
     overflow: 'hidden',
   },
   map: { flex: 1 },

@@ -15,6 +15,8 @@ export type NearbyPost = {
   timeLeft?: string;
   urgency?: string;
   history?: string;
+  description?: string;
+  photoCount?: number;
   distanceBand: 'Within 1 km' | 'Within 3 km' | 'Within 5 km';
   approximateMapPoint: { latitude: number; longitude: number };
 };
