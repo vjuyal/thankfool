@@ -7,6 +7,7 @@ export * from './Chip';
 export * from './ComingSoon';
 export * from './NearbyMap';
 export * from './PinChip';
+export * from './DecorativeMap';
 export * from './PostCard';
 export * from './Screen';
 export * from './States';

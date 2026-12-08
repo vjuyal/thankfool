@@ -11,7 +11,7 @@ export function NearbyMap({ posts }: { posts: NearbyPost[] }) {
     <View style={styles.frame}>
       <AppleMaps.View
         cameraPosition={{
-          coordinates: { latitude: 37.7749, longitude: -122.4194 },
+          coordinates: { latitude: 37.3382, longitude: -121.8863 },
           zoom: 12,
         }}
         markers={posts.map((post) => ({

@@ -8,6 +8,13 @@ export type NearbyPost = {
   category: Category;
   title: string;
   firstName: string;
+  image: import('./placeholders').PlaceholderKey;
+  featured?: boolean;
+  detail: string;
+  distance: string;
+  timeLeft?: string;
+  urgency?: string;
+  history?: string;
   distanceBand: 'Within 1 km' | 'Within 3 km' | 'Within 5 km';
   approximateMapPoint: { latitude: number; longitude: number };
 };

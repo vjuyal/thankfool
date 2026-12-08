@@ -6,27 +6,40 @@ const samplePosts: NearbyPost[] = [
     kind: 'give',
     category: 'food',
     title: 'Veg biryani, 4 plates',
-    firstName: 'Aakash',
+    firstName: 'Ravi',
+    image: 'biryani',
+    featured: true,
+    detail: 'still warm',
+    distance: '400 m',
+    timeLeft: '2 h left',
+    urgency: 'Going fast',
+    history: 'Gave 6 times',
     distanceBand: 'Within 1 km',
-    approximateMapPoint: { latitude: 37.7749, longitude: -122.4194 },
+    approximateMapPoint: { latitude: 37.3382, longitude: -121.8863 },
   },
   {
     id: 'sample-2',
     kind: 'give',
     category: 'water',
-    title: 'Cold water bottles',
-    firstName: 'Maya',
+    title: 'Needs a few water bottles',
+    firstName: 'Meena',
+    image: 'water',
+    detail: 'power cut',
+    distance: '1.6 km',
     distanceBand: 'Within 1 km',
-    approximateMapPoint: { latitude: 37.7798, longitude: -122.4142 },
+    approximateMapPoint: { latitude: 37.344, longitude: -121.879 },
   },
   {
     id: 'sample-3',
     kind: 'need',
     category: 'clothes',
-    title: 'A warm jacket',
+    title: 'Warm winter jacket',
     firstName: 'Sam',
+    image: 'jacket',
+    detail: 'Medium · today',
+    distance: '1 km',
     distanceBand: 'Within 3 km',
-    approximateMapPoint: { latitude: 37.769, longitude: -122.427 },
+    approximateMapPoint: { latitude: 37.331, longitude: -121.894 },
   },
   {
     id: 'sample-4',
@@ -34,8 +47,11 @@ const samplePosts: NearbyPost[] = [
     category: 'events',
     title: 'Open mic tonight',
     firstName: 'Priya',
+    image: 'books',
+    detail: 'Walk at 8 PM',
+    distance: '2 km',
     distanceBand: 'Within 3 km',
-    approximateMapPoint: { latitude: 37.783, longitude: -122.423 },
+    approximateMapPoint: { latitude: 37.35, longitude: -121.89 },
   },
   {
     id: 'sample-5',
@@ -43,8 +59,11 @@ const samplePosts: NearbyPost[] = [
     category: 'company',
     title: 'Company for a short walk',
     firstName: 'Leo',
+    image: 'books',
+    detail: 'Walk at 8 PM',
+    distance: '2 km',
     distanceBand: 'Within 5 km',
-    approximateMapPoint: { latitude: 37.766, longitude: -122.411 },
+    approximateMapPoint: { latitude: 37.329, longitude: -121.878 },
   },
   {
     id: 'sample-6',
@@ -52,8 +71,11 @@ const samplePosts: NearbyPost[] = [
     category: 'food',
     title: 'Fresh bread',
     firstName: 'Nora',
+    image: 'bread',
+    detail: 'baked today',
+    distance: '600 m',
     distanceBand: 'Within 5 km',
-    approximateMapPoint: { latitude: 37.786, longitude: -122.432 },
+    approximateMapPoint: { latitude: 37.352, longitude: -121.9 },
   },
   {
     id: 'sample-7',
@@ -61,8 +83,11 @@ const samplePosts: NearbyPost[] = [
     category: 'water',
     title: 'Water for a community table',
     firstName: 'Ravi',
+    image: 'water',
+    detail: 'community table',
+    distance: '2 km',
     distanceBand: 'Within 3 km',
-    approximateMapPoint: { latitude: 37.772, longitude: -122.405 },
+    approximateMapPoint: { latitude: 37.336, longitude: -121.868 },
   },
   {
     id: 'sample-8',
@@ -70,8 +95,11 @@ const samplePosts: NearbyPost[] = [
     category: 'clothes',
     title: 'Clean winter scarves',
     firstName: 'Inez',
+    image: 'jacket',
+    detail: 'clean · today',
+    distance: '3 km',
     distanceBand: 'Within 5 km',
-    approximateMapPoint: { latitude: 37.789, longitude: -122.416 },
+    approximateMapPoint: { latitude: 37.355, longitude: -121.884 },
   },
 ];
 
@@ -82,5 +110,19 @@ const samplePosts: NearbyPost[] = [
  */
 export async function getNearbyPosts(): Promise<NearbyPost[]> {
   await Promise.resolve();
-  return samplePosts;
+  return [samplePosts[0], samplePosts[2], samplePosts[1], ...samplePosts.slice(3)];
 }
+
+export const nearbySampleCopy = {
+  area: 'San Jose, within 2 km',
+  searchPlaceholder: 'Search food, water, meetups',
+} as const;
+
+export const welcomePins = [
+  { key: 'biryani', label: 'Veg biryani', detail: '400 m', image: 'biryani' },
+  { key: 'jacket', label: 'Warm jacket', detail: '1 km', image: 'jacket' },
+  { key: 'water', label: 'Water bottles', detail: '300 m', image: 'water' },
+  { key: 'books', label: 'Kids books', detail: '900 m', image: 'books' },
+  { key: 'bread', label: 'Fresh bread', detail: '600 m', image: 'bread' },
+  { key: 'walk', label: 'Walk at 8 PM', detail: '2 going', image: undefined },
+] as const;

@@ -5,10 +5,19 @@ import { colors, typography } from '@/src/theme';
 type AppTextProps = TextProps & {
   tone?: 'default' | 'muted' | 'inverse' | 'yellow';
   size?:
-    'display' | 'authTitle' | 'title' | 'heading' | 'input' | 'body' | 'small' | 'tiny';
+    | 'hero'
+    | 'display'
+    | 'authTitle'
+    | 'title'
+    | 'heading'
+    | 'input'
+    | 'body'
+    | 'small'
+    | 'tiny';
 };
 
 const sizes = {
+  hero: [typography.hero, typography.lineHero],
   display: [typography.display, typography.lineDisplay],
   authTitle: [typography.authTitle, typography.lineAuthTitle],
   title: [typography.title, typography.lineTitle],

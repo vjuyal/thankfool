@@ -1,12 +1,11 @@
 import { requestPermissionsAsync } from 'expo-maps';
 import { router, useLocalSearchParams } from 'expo-router';
-import { List, Map, Search } from 'lucide-react-native';
+import { Grid2X2, List, Map, MapPin, Search } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
   AppText,
-  Avatar,
   BottomBar,
   Chip,
   EmptyState,
@@ -19,7 +18,7 @@ import {
   Screen,
   categoryIcons,
 } from '@/src/components';
-import { getNearbyPosts } from '@/src/lib/nearby';
+import { getNearbyPosts, nearbySampleCopy } from '@/src/lib/nearby';
 import { categories, Category, NearbyPost } from '@/src/lib/types';
 import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
@@ -49,8 +48,8 @@ export default function SearchScreen() {
   useEffect(() => {
     let mounted = true;
     void getNearbyPosts()
-      .then((nextPosts) => {
-        if (mounted) setPosts(nextPosts);
+      .then((next) => {
+        if (mounted) setPosts(next);
       })
       .catch(() => {
         if (mounted) setFailed(true);
@@ -66,12 +65,11 @@ export default function SearchScreen() {
   const filtered = useMemo(
     () =>
       posts.filter((post) => {
-        const matchesCategory = category ? post.category === category : true;
         const query = search.trim().toLowerCase();
-        const matchesSearch = query
-          ? `${post.title} ${post.firstName}`.toLowerCase().includes(query)
-          : true;
-        return matchesCategory && matchesSearch;
+        return (
+          (!category || post.category === category) &&
+          (!query || `${post.title} ${post.firstName}`.toLowerCase().includes(query))
+        );
       }),
     [category, posts, search],
   );
@@ -82,17 +80,28 @@ export default function SearchScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <View>
-          <AppText size="heading">Nearby</AppText>
-          <AppText size="small">Things and friendly asks</AppText>
+        <View style={styles.headerCopy}>
+          <View style={styles.area}>
+            <MapPin color={colors.muted} size={sizes.iconXs} strokeWidth={border.width} />
+            <AppText size="small" tone="muted">
+              {nearbySampleCopy.area}
+            </AppText>
+          </View>
+          <AppText size="display">Near you</AppText>
         </View>
-        <Avatar size="small" verified={false} />
+        <Pressable
+          accessibilityLabel="Show map"
+          onPress={() => setView((current) => (current === 'map' ? 'list' : 'map'))}
+          style={styles.mapButton}
+        >
+          <Map color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
+        </Pressable>
       </View>
       <View style={styles.searchBox}>
-        <Search color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
+        <Search color={colors.muted} size={sizes.iconMd} strokeWidth={border.width} />
         <TextInput
           onChangeText={setSearch}
-          placeholder="Search food, water, company…"
+          placeholder={nearbySampleCopy.searchPlaceholder}
           placeholderTextColor={colors.muted}
           style={styles.searchInput}
           value={search}
@@ -104,32 +113,35 @@ export default function SearchScreen() {
         showsHorizontalScrollIndicator={false}
         style={styles.chipScroll}
       >
+        <Chip
+          icon={Grid2X2}
+          label="All"
+          onPress={() => setCategory(null)}
+          selected={category === null}
+        />
         {categories.map((item) => (
           <Chip
             icon={categoryIcons[item]}
             key={item}
             label={item.charAt(0).toUpperCase() + item.slice(1)}
-            onPress={() => setCategory((current) => (current === item ? null : item))}
+            onPress={() => setCategory(item)}
             selected={category === item}
           />
         ))}
       </ScrollView>
-      <View style={styles.summary}>
-        <AppText size="small">{filtered.length} things near you</AppText>
-        <View style={styles.toggle}>
-          <Chip
-            icon={List}
-            label="List"
-            onPress={() => setView('list')}
-            selected={view === 'list'}
-          />
-          <Chip
-            icon={Map}
-            label="Map"
-            onPress={() => setView('map')}
-            selected={view === 'map'}
-          />
-        </View>
+      <View style={styles.viewRow}>
+        <Chip
+          icon={List}
+          label="List"
+          onPress={() => setView('list')}
+          selected={view === 'list'}
+        />
+        <Chip
+          icon={Map}
+          label="Map"
+          onPress={() => setView('map')}
+          selected={view === 'map'}
+        />
       </View>
       <View style={styles.results}>
         {showLoading ? <LoadingState /> : null}
@@ -146,8 +158,10 @@ export default function SearchScreen() {
             }}
           />
         ) : null}
-        {forced === 'empty' ? <EmptyState /> : null}
-        {!forced && !loading && !failed && filtered.length === 0 ? <EmptyState /> : null}
+        {forced === 'empty' ||
+        (!forced && !loading && !failed && filtered.length === 0) ? (
+          <EmptyState />
+        ) : null}
         {!forced && !loading && !failed && filtered.length > 0 && view === 'map' ? (
           <NearbyMap posts={filtered} />
         ) : null}
@@ -172,8 +186,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
+  },
+  headerCopy: { flex: 1 },
+  area: { alignItems: 'center', flexDirection: 'row', gap: spacing.xxs },
+  mapButton: {
+    alignItems: 'center',
+    borderColor: colors.black,
+    borderRadius: radius.pill,
+    borderWidth: border.width,
+    height: sizes.mapToggle,
+    justifyContent: 'center',
+    width: sizes.mapToggle,
   },
   searchBox: {
     alignItems: 'center',
@@ -182,32 +207,32 @@ const styles = StyleSheet.create({
     borderWidth: border.width,
     flexDirection: 'row',
     gap: spacing.xs,
-    height: sizes.mapToggle,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
+    height: sizes.input,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
     paddingHorizontal: spacing.md,
   },
   searchInput: {
     color: colors.black,
     flex: 1,
     fontFamily: typography.family,
-    fontSize: typography.small,
+    fontSize: typography.body,
     height: layout.full,
   },
-  chipScroll: { flexGrow: 0, height: sizes.categoryChip },
+  chipScroll: { flexGrow: 0, height: sizes.categoryChip, marginTop: spacing.lg },
   chips: {
     alignItems: 'center',
     gap: spacing.xs,
     height: sizes.categoryChip,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
-  summary: {
-    alignItems: 'center',
+  viewRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
+    gap: spacing.xs,
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
-  toggle: { flexDirection: 'row', gap: spacing.xs },
   results: { flex: 1 },
-  list: { gap: spacing.sm, padding: spacing.md },
+  list: { gap: spacing.sm, padding: spacing.lg, paddingTop: spacing.sm },
 });

@@ -1,100 +1,101 @@
 import { router } from 'expo-router';
-import {
-  BookOpen,
-  Droplets,
-  Gift,
-  Search,
-  Shirt,
-  Users,
-  Utensils,
-  Wheat,
-} from 'lucide-react-native';
+import { Gift, MapPin, Search, Users, Utensils } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, PinChip, Screen } from '@/src/components';
+import { AppText, Button, DecorativeMap, PinChip, Screen } from '@/src/components';
+import { welcomePins } from '@/src/lib/nearby';
+import { placeholderImages } from '@/src/lib/placeholders';
 import { border, colors, layout, radius, sizes, spacing } from '@/src/theme';
 
 export default function WelcomeScreen() {
   const devLoginEnabled = process.env.EXPO_PUBLIC_DEV_LOGIN === 'true';
+  const [biryani, jacket, water, books, bread, walk] = welcomePins;
 
   return (
     <Screen>
       <View style={styles.art}>
-        <View style={styles.artHeader}>
-          <AppText size="small">THANKFOOL</AppText>
+        <DecorativeMap />
+        <View style={styles.brand}>
+          <View style={styles.brandMark}>
+            <MapPin color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
+          </View>
+          <AppText>Thankfool</AppText>
         </View>
-        <View style={styles.artMap}>
-          <View style={[styles.mapBlockSmall, layout.welcomePins.blockOne]} />
-          <View style={[styles.mapBlockLarge, layout.welcomePins.blockTwo]} />
-          <PinChip
-            icon={Utensils}
-            label="Veg biryani · 400 m"
-            style={layout.welcomePins.biryani}
-          />
-          <PinChip
-            icon={Droplets}
-            label="Water bottles · 300 m"
-            style={layout.welcomePins.water}
-          />
-          <PinChip
-            icon={Shirt}
-            label="Warm jacket · 1 km"
-            style={layout.welcomePins.jacket}
-          />
-          <PinChip
-            icon={Utensils}
-            inverted
-            label="Going fast"
-            style={layout.welcomePins.fast}
-          />
-          <PinChip
-            icon={BookOpen}
-            label="Kids books · 900 m"
-            style={layout.welcomePins.books}
-          />
-          <PinChip
-            icon={Wheat}
-            label="Fresh bread · 600 m"
-            style={layout.welcomePins.bread}
-          />
-          <PinChip
-            icon={Users}
-            label="Walk at 8 PM · 2 going"
-            style={layout.welcomePins.walk}
-          />
-        </View>
-      </View>
-      <View style={styles.copy}>
-        <AppText size="display">Be{`\n`}Thankfool.</AppText>
-        <AppText size="heading" style={styles.highlight}>
-          {"It's priceless."}
-        </AppText>
-        <AppText size="small" style={styles.blurb}>
-          Food, water, clothes, company. Find it nearby. Give what you can.
-        </AppText>
-      </View>
-      <View style={styles.actions}>
-        <Button
-          icon={Search}
-          label="Find something near me"
-          onPress={() => router.push('/phone')}
+        <PinChip
+          icon={Utensils}
+          image={placeholderImages[biryani.image]}
+          label={`${biryani.label} · ${biryani.detail}`}
+          style={layout.welcomePins.biryani}
         />
-        <Button
-          icon={Gift}
-          label="I want to give"
-          onPress={() => router.push('/phone')}
-          variant="white"
+        <PinChip
+          icon={Utensils}
+          image={placeholderImages[jacket.image]}
+          label={`${jacket.label} · ${jacket.detail}`}
+          style={layout.welcomePins.jacket}
         />
-        {devLoginEnabled ? (
-          <AppText
-            accessibilityRole="link"
-            onPress={() => router.push('/dev-login')}
-            size="small"
-            style={styles.devLogin}
-          >
-            Dev login
+        <PinChip
+          icon={Utensils}
+          image={placeholderImages[water.image]}
+          label={`${water.label} · ${water.detail}`}
+          style={layout.welcomePins.water}
+        />
+        <PinChip
+          icon={Utensils}
+          inverted
+          label="Going fast"
+          style={layout.welcomePins.fast}
+        />
+        <PinChip
+          icon={Utensils}
+          image={placeholderImages[books.image]}
+          label={`${books.label} · ${books.detail}`}
+          style={layout.welcomePins.books}
+        />
+        <PinChip
+          icon={Utensils}
+          image={placeholderImages[bread.image]}
+          label={`${bread.label} · ${bread.detail}`}
+          style={layout.welcomePins.bread}
+        />
+        <PinChip
+          icon={Users}
+          label={`${walk.label} · ${walk.detail}`}
+          style={layout.welcomePins.walk}
+        />
+      </View>
+      <View style={styles.panel}>
+        <View style={styles.copy}>
+          <AppText size="hero">Be{`\n`}Thankfool.</AppText>
+          <AppText size="heading" style={styles.highlight}>
+            {"It's priceless."}
           </AppText>
-        ) : null}
+          <AppText size="small" style={styles.blurb}>
+            Food, water, clothes, company.{`\n`}Find it nearby. Give what you can.
+          </AppText>
+        </View>
+        <View style={styles.actions}>
+          <Button
+            icon={Search}
+            label="Find something near me"
+            onPress={() => router.push('/phone')}
+          />
+          <Button
+            icon={Gift}
+            label="I want to give"
+            onPress={() => router.push('/phone')}
+            variant="white"
+          />
+          {devLoginEnabled ? (
+            <AppText
+              accessibilityRole="link"
+              onPress={() => router.push('/dev-login')}
+              size="small"
+              style={styles.devLogin}
+            >
+              Dev login
+            </AppText>
+          ) : null}
+        </View>
       </View>
     </Screen>
   );
@@ -104,34 +105,53 @@ const styles = StyleSheet.create({
   art: {
     backgroundColor: colors.mapBackground,
     height: layout.welcomeArtHeight,
-  },
-  artHeader: {
-    borderBottomColor: colors.black,
-    borderBottomWidth: border.width,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  artMap: {
-    flex: 1,
     position: 'relative',
   },
-  mapBlockSmall: {
-    backgroundColor: colors.mapBlock,
-    borderRadius: radius.sm,
-    height: sizes.mapBlockSmall,
+  brand: {
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderColor: colors.black,
+    borderRadius: radius.pill,
+    borderWidth: border.width,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    left: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     position: 'absolute',
-    width: sizes.mapBlockSmall,
+    top: spacing.md,
   },
-  mapBlockLarge: {
-    backgroundColor: colors.mapBlock,
-    borderRadius: radius.sm,
-    height: sizes.mapBlockLarge,
-    position: 'absolute',
-    width: sizes.mapBlockLarge,
+  brandMark: {
+    alignItems: 'center',
+    backgroundColor: colors.yellow,
+    borderColor: colors.black,
+    borderRadius: radius.pill,
+    borderWidth: border.width,
+    height: sizes.iconLg,
+    justifyContent: 'center',
+    width: sizes.iconLg,
   },
-  copy: { padding: spacing.lg },
-  highlight: { alignSelf: 'flex-start', backgroundColor: colors.yellow },
-  blurb: { color: colors.bodyMuted, marginTop: spacing.xxs },
-  actions: { gap: spacing.sm, marginTop: 'auto', padding: spacing.lg },
+  panel: {
+    backgroundColor: colors.white,
+    borderColor: colors.black,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderTopWidth: border.width,
+    flex: 1,
+    marginTop: -border.width,
+  },
+  copy: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  highlight: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.yellow,
+    marginTop: spacing.xs,
+  },
+  blurb: { color: colors.bodyMuted, marginTop: spacing.sm },
+  actions: {
+    gap: spacing.sm,
+    marginTop: 'auto',
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
+  },
   devLogin: { textAlign: 'center', textDecorationLine: 'underline' },
 });
