@@ -1,135 +1,100 @@
-import { NearbyPost } from './types';
+import { getSessionPosition } from './location';
+import { Category, NearbyPost, PostKind } from './types';
 
-const samplePosts: NearbyPost[] = [
-  {
-    id: 'sample-1',
-    kind: 'give',
-    category: 'food',
-    title: 'Veg biryani, 4 plates',
-    firstName: 'Ravi',
-    image: 'biryani',
-    featured: true,
-    detail: 'still warm',
-    distance: '400 m',
-    timeLeft: '2 h left',
-    urgency: 'Going fast',
-    history: 'Gave 6 times',
-    description: 'Made too much. Fresh today, still warm. Bring a box if you can.',
-    photoCount: 3,
-    distanceBand: 'Within 1 km',
-    approximateMapPoint: { latitude: 37.3382, longitude: -121.8863 },
-  },
-  {
-    id: 'sample-2',
-    kind: 'give',
-    category: 'water',
-    title: 'Needs a few water bottles',
-    firstName: 'Meena',
-    image: 'water',
-    detail: 'power cut',
-    distance: '1.6 km',
-    distanceBand: 'Within 1 km',
-    approximateMapPoint: { latitude: 37.344, longitude: -121.879 },
-  },
-  {
-    id: 'sample-3',
-    kind: 'need',
-    category: 'clothes',
-    title: 'Warm winter jacket',
-    firstName: 'Sam',
-    image: 'jacket',
-    detail: 'Medium · today',
-    distance: '1 km',
-    distanceBand: 'Within 3 km',
-    approximateMapPoint: { latitude: 37.331, longitude: -121.894 },
-  },
-  {
-    id: 'sample-4',
-    kind: 'give',
-    category: 'events',
-    title: 'Open mic tonight',
-    firstName: 'Priya',
-    image: 'books',
-    detail: 'Walk at 8 PM',
-    distance: '2 km',
-    distanceBand: 'Within 3 km',
-    approximateMapPoint: { latitude: 37.35, longitude: -121.89 },
-  },
-  {
-    id: 'sample-5',
-    kind: 'need',
-    category: 'company',
-    title: 'Company for a short walk',
-    firstName: 'Leo',
-    image: 'books',
-    detail: 'Walk at 8 PM',
-    distance: '2 km',
-    distanceBand: 'Within 5 km',
-    approximateMapPoint: { latitude: 37.329, longitude: -121.878 },
-  },
-  {
-    id: 'sample-6',
-    kind: 'give',
-    category: 'food',
-    title: 'Fresh bread',
-    firstName: 'Nora',
-    image: 'bread',
-    detail: 'baked today',
-    distance: '600 m',
-    distanceBand: 'Within 5 km',
-    approximateMapPoint: { latitude: 37.352, longitude: -121.9 },
-  },
-  {
-    id: 'sample-7',
-    kind: 'need',
-    category: 'water',
-    title: 'Water for a community table',
-    firstName: 'Ravi',
-    image: 'water',
-    detail: 'community table',
-    distance: '2 km',
-    distanceBand: 'Within 3 km',
-    approximateMapPoint: { latitude: 37.336, longitude: -121.868 },
-  },
-  {
-    id: 'sample-8',
-    kind: 'give',
-    category: 'clothes',
-    title: 'Clean winter scarves',
-    firstName: 'Inez',
-    image: 'jacket',
-    detail: 'clean · today',
-    distance: '3 km',
-    distanceBand: 'Within 5 km',
-    approximateMapPoint: { latitude: 37.355, longitude: -121.884 },
-  },
-];
+import { supabase } from '@/src/lib/supabase';
 
-/**
- * The only data boundary used by Nearby. Slice 4 replaces this body with the
- * privacy-preserving server function. Sample map points are illustrative area
- * points, not pickup locations and not derived from a person's exact location.
- */
+export const RADIUS_KM = 3;
+
+type NearbyPostRow = {
+  id: string;
+  user_id: string;
+  kind: PostKind;
+  category: Category;
+  note: string;
+  photo_url: string | null;
+  status: string;
+  expires_at: string;
+  created_at: string;
+  first_name: string | null;
+  give_count: number;
+  distance_m: number;
+};
+
+function toNearbyPost(
+  row: NearbyPostRow,
+  index: number,
+  photoUrls?: string[],
+): NearbyPost {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    kind: row.kind,
+    category: row.category,
+    title: row.note,
+    firstName: row.first_name ?? 'Neighbor',
+    photoUrl: row.photo_url ?? undefined,
+    photoUrls,
+    status: row.status,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+    giveCount: row.give_count,
+    distanceM: row.distance_m,
+    featured: index === 0,
+    detail: row.kind === 'give' ? 'available now' : 'requested',
+    history: `Gave ${row.give_count} ${row.give_count === 1 ? 'time' : 'times'}`,
+    description: row.note,
+    photoCount: photoUrls?.length || (row.photo_url ? 1 : 0),
+  };
+}
+
 export async function getNearbyPosts(): Promise<NearbyPost[]> {
-  await Promise.resolve();
-  return [samplePosts[0], samplePosts[2], samplePosts[1], ...samplePosts.slice(3)];
+  const position = await getSessionPosition();
+  const { data, error } = await supabase.rpc('nearby_posts', {
+    lat: position.lat,
+    lng: position.lng,
+    radius_km: RADIUS_KM,
+  });
+
+  if (error) throw error;
+  return ((data ?? []) as NearbyPostRow[]).map((row, index) =>
+    toNearbyPost(row, index),
+  );
 }
 
 export async function getNearbyPost(id: string): Promise<NearbyPost | undefined> {
-  await Promise.resolve();
-  return samplePosts.find((post) => post.id === id);
+  const position = await getSessionPosition();
+  const [postResult, photosResult] = await Promise.all([
+    supabase
+      .rpc('get_nearby_post', {
+        post_id: id,
+        lat: position.lat,
+        lng: position.lng,
+      })
+      .maybeSingle(),
+    supabase.from('posts').select('photo_urls').eq('id', id).maybeSingle(),
+  ]);
+
+  if (postResult.error) throw postResult.error;
+  if (photosResult.error) throw photosResult.error;
+  return postResult.data
+    ? toNearbyPost(
+        postResult.data as NearbyPostRow,
+        0,
+        (photosResult.data?.photo_urls as string[] | undefined) ?? undefined,
+      )
+    : undefined;
 }
 
 export const nearbySampleCopy = {
-  area: 'San Jose, within 2 km',
+  area: `Maple Block, within ${RADIUS_KM} km`,
   searchPlaceholder: 'Search food, water, meetups',
 } as const;
 
 export const welcomePins = [
-  { key: 'biryani', label: 'Veg biryani', detail: '400 m', image: 'biryani' },
-  { key: 'jacket', label: 'Warm jacket', detail: '1 km', image: 'jacket' },
-  { key: 'water', label: 'Water bottles', detail: '300 m', image: 'water' },
-  { key: 'books', label: 'Kids books', detail: '900 m', image: 'books' },
-  { key: 'bread', label: 'Fresh bread', detail: '600 m', image: 'bread' },
-  { key: 'walk', label: 'Walk at 8 PM', detail: '2 going', image: undefined },
+  { key: 'biryani', label: 'Veg biryani', image: 'biryani' },
+  { key: 'jacket', label: 'Warm jacket', image: 'jacket' },
+  { key: 'water', label: 'Water bottles', image: 'water' },
+  { key: 'books', label: 'Kids books', image: 'books' },
+  { key: 'bread', label: 'Fresh bread', image: 'bread' },
+  { key: 'walk', label: 'Walk at 8 PM', image: undefined },
 ] as const;

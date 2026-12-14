@@ -1,0 +1,403 @@
+import { RealtimeChannel } from '@supabase/supabase-js';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft, Send } from 'lucide-react-native';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText, LoadingState } from '@/src/components';
+import { useAuth } from '@/src/lib/auth';
+import {
+  ChatDetails,
+  ChatMessage,
+  ChatPickupState,
+  confirmPickup,
+  getChatDetails,
+  getChatPickupState,
+  getMessages,
+  reservePost,
+  sendMessage,
+  subscribeToMessages,
+} from '@/src/lib/chat';
+import { supabase } from '@/src/lib/supabase';
+import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
+
+function appendOnce(messages: ChatMessage[], incoming: ChatMessage) {
+  return messages.some((message) => message.id === incoming.id)
+    ? messages
+    : [...messages, incoming];
+}
+
+export default function ChatScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { session } = useAuth();
+  const insets = useSafeAreaInsets();
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const [details, setDetails] = useState<ChatDetails>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pickup, setPickup] = useState<ChatPickupState>();
+  const [body, setBody] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>();
+  const [actionBusy, setActionBusy] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      let channel: RealtimeChannel | undefined;
+      setLoading(true);
+      setError(undefined);
+
+      void Promise.all([getChatDetails(id), getMessages(id), getChatPickupState(id)])
+        .then(([nextDetails, nextMessages, nextPickup]) => {
+          if (!active) return;
+          setDetails(nextDetails);
+          setMessages(nextMessages);
+          setPickup(nextPickup);
+        })
+        .catch(() => {
+          if (active) setError('Could not load this chat.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+
+      void subscribeToMessages(id, (message) => {
+        if (!active) return;
+        setMessages((current) => appendOnce(current, message));
+        if (message.kind === 'system') {
+          void getChatPickupState(id).then((nextPickup) => {
+            if (active) setPickup(nextPickup);
+          });
+        }
+      })
+        .then((nextChannel) => {
+          if (active) channel = nextChannel;
+          else void supabase.removeChannel(nextChannel);
+        })
+        .catch(() => {
+          if (active) setError('Live updates are unavailable.');
+        });
+
+      return () => {
+        active = false;
+        if (channel) void supabase.removeChannel(channel);
+      };
+    }, [id]),
+  );
+
+  const send = async () => {
+    const text = body.trim();
+    if (!text) return;
+    setBody('');
+    setError(undefined);
+    try {
+      const message = await sendMessage(id, text);
+      setMessages((current) => appendOnce(current, message));
+    } catch {
+      setBody(text);
+      setError('Message did not send. Try again.');
+    }
+  };
+
+  const reserve = async () => {
+    setActionBusy(true);
+    setError(undefined);
+    try {
+      await reservePost(id);
+      setPickup(await getChatPickupState(id));
+    } catch {
+      setError('Could not reserve this give. Try again.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const confirm = async () => {
+    setActionBusy(true);
+    setError(undefined);
+    try {
+      await confirmPickup(id);
+      setPickup(await getChatPickupState(id));
+    } catch {
+      setError('Could not confirm pickup. Try again.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const sayThanks = () => {
+    setBody('Thank you!');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  if (loading) return <LoadingState />;
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={styles.screen}
+    >
+      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+        <Pressable
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          style={styles.back}
+        >
+          <ArrowLeft
+            color={colors.black}
+            size={sizes.iconMd}
+            strokeWidth={border.width}
+          />
+        </Pressable>
+        <View style={styles.headerCopy}>
+          <AppText size="heading">{details?.otherFirstName ?? 'Chat'}</AppText>
+          <AppText numberOfLines={1} size="small" tone="muted">
+            {details?.postTitle}
+          </AppText>
+        </View>
+      </View>
+
+      {error && messages.length === 0 ? (
+        <View style={styles.centerError}>
+          <AppText tone="muted">{error}</AppText>
+        </View>
+      ) : (
+        <FlatList
+          contentContainerStyle={styles.messages}
+          data={messages}
+          keyExtractor={(message) => message.id}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+          ref={listRef}
+          renderItem={({ item }) => {
+            if (item.kind === 'system') {
+              return (
+                <View style={styles.systemMessage}>
+                  <AppText size="small" style={styles.systemMessageText} tone="muted">
+                    {item.body}
+                  </AppText>
+                </View>
+              );
+            }
+            const mine = item.senderId === session?.user.id;
+            return (
+              <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+                <AppText>{item.body}</AppText>
+              </View>
+            );
+          }}
+        />
+      )}
+
+      <View
+        style={[
+          styles.composerArea,
+          { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+        ]}
+      >
+        {pickup ? (
+          <PickupBar
+            busy={actionBusy}
+            onConfirm={() => void confirm()}
+            onReserve={() => void reserve()}
+            onThanks={sayThanks}
+            state={pickup}
+          />
+        ) : null}
+        {error && messages.length > 0 ? (
+          <AppText size="tiny" style={styles.sendError}>
+            {error}
+          </AppText>
+        ) : null}
+        <View style={styles.composer}>
+          <TextInput
+            accessibilityLabel="Message"
+            multiline
+            onChangeText={setBody}
+            placeholder="Message"
+            placeholderTextColor={colors.muted}
+            ref={inputRef}
+            style={styles.input}
+            value={body}
+          />
+          <Pressable
+            accessibilityLabel="Send message"
+            disabled={!body.trim()}
+            onPress={() => void send()}
+            style={({ pressed }) => [styles.send, pressed && styles.pressed]}
+          >
+            <Send color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
+          </Pressable>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function PickupBar({
+  busy,
+  onConfirm,
+  onReserve,
+  onThanks,
+  state,
+}: {
+  busy: boolean;
+  onConfirm: () => void;
+  onReserve: () => void;
+  onThanks: () => void;
+  state: ChatPickupState;
+}) {
+  const isGiver = state.viewerRole === 'giver';
+  let label = 'This give is open.';
+  let action: { label: string; onPress: () => void } | undefined;
+
+  if (state.postStatus === 'open') {
+    label = isGiver ? `Reserve for ${state.claimerFirstName}` : 'Waiting for the giver.';
+    if (isGiver) action = { label: 'Reserve', onPress: onReserve };
+  } else if (state.postStatus === 'reserved') {
+    label = isGiver
+      ? `Reserved for ${state.claimerFirstName}`
+      : 'Reserved for you';
+    if (isGiver) action = { label: 'Confirm pickup', onPress: onConfirm };
+  } else if (state.postStatus === 'picked_up') {
+    label = 'Marked as picked up';
+    if (!isGiver) action = { label: 'Say thanks', onPress: onThanks };
+  } else {
+    label = 'This give has expired.';
+  }
+
+  return (
+    <View style={styles.pickupBar}>
+      <AppText size="small" style={styles.pickupLabel}>
+        {label}
+      </AppText>
+      {action ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={action.onPress}
+          style={({ pressed }) => [
+            styles.pickupAction,
+            (pressed || busy) && styles.pressed,
+          ]}
+        >
+          <AppText size="small">{busy ? 'Working…' : action.label}</AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { backgroundColor: colors.surface, flex: 1 },
+  header: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderBottomColor: colors.outlineVariant,
+    borderBottomWidth: border.width,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingBottom: spacing.sm,
+    paddingHorizontal: 20,
+  },
+  back: {
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.pill,
+    borderWidth: border.width,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  headerCopy: { flex: 1 },
+  messages: {
+    flexGrow: 1,
+    gap: spacing.xs,
+    justifyContent: 'flex-end',
+    padding: 20,
+  },
+  bubble: {
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.lg,
+    borderWidth: border.width,
+    maxWidth: '80%',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  mine: { alignSelf: 'flex-end', backgroundColor: colors.softYellow },
+  theirs: { alignSelf: 'flex-start', backgroundColor: colors.white },
+  systemMessage: {
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xxs,
+  },
+  systemMessageText: { textAlign: 'center' },
+  centerError: { alignItems: 'center', flex: 1, justifyContent: 'center' },
+  composerArea: {
+    backgroundColor: colors.surface,
+    borderTopColor: colors.outlineVariant,
+    borderTopWidth: border.width,
+    gap: spacing.xs,
+    paddingHorizontal: 20,
+    paddingTop: spacing.sm,
+  },
+  composer: { alignItems: 'flex-end', flexDirection: 'row', gap: spacing.xs },
+  pickupBar: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceLow,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.lg,
+    borderWidth: border.width,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  pickupLabel: { flex: 1 },
+  pickupAction: {
+    backgroundColor: colors.yellow,
+    borderColor: colors.black,
+    borderRadius: radius.pill,
+    borderWidth: border.strong,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  input: {
+    backgroundColor: colors.white,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.lg,
+    borderWidth: border.width,
+    color: colors.black,
+    flex: 1,
+    fontFamily: typography.family,
+    fontSize: typography.body,
+    maxHeight: 104,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  send: {
+    alignItems: 'center',
+    backgroundColor: colors.yellow,
+    borderColor: colors.black,
+    borderRadius: radius.pill,
+    borderWidth: border.strong,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
+  sendError: { color: colors.error },
+  pressed: { opacity: 0.65 },
+});

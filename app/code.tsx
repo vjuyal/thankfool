@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { Check, Clock3 } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -20,8 +20,15 @@ export default function CodeScreen() {
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(24);
   const refs = useRef<(React.ElementRef<typeof TextInput> | null)[]>([]);
   const token = useMemo(() => digits.join(''), [digits]);
+
+  useEffect(() => {
+    if (resendIn === 0) return;
+    const timer = setTimeout(() => setResendIn((value) => Math.max(0, value - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const updateDigit = (value: string, index: number) => {
     const next = [...digits];
@@ -54,99 +61,170 @@ export default function CodeScreen() {
     router.replace('/search');
   };
 
+  const resend = async () => {
+    if (resendIn > 0 || !phone) return;
+    setError(null);
+    const { error: resendError } = await supabase.auth.signInWithOtp({ phone });
+    if (resendError) {
+      setError(resendError.message);
+      return;
+    }
+    setResendIn(24);
+  };
+
   return (
     <Screen>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.page}
       >
-        <View style={styles.progress}>
-          <View style={styles.progressActive} />
-          <View style={styles.progressRest} />
-          <View style={styles.progressRest} />
+        <View style={styles.top}>
+          <View accessibilityLabel="Step 2 of 4" style={styles.progress}>
+            <View style={styles.progressActive} />
+            <View style={styles.progressActive} />
+            <View style={styles.progressRest} />
+            <View style={styles.progressRest} />
+          </View>
+          <View style={styles.main}>
+            <View style={styles.heading}>
+              <AppText size="title">
+                Enter the{`\n`}
+                <AppText size="title" style={styles.highlight}>
+                  code.
+                </AppText>
+              </AppText>
+              <AppText>Sent to {phone}</AppText>
+            </View>
+            <View style={styles.otpBlock}>
+              <View style={styles.codeRow}>
+                {digits.map((digit, index) => (
+                  <TextInput
+                    accessibilityLabel={`Code digit ${index + 1}`}
+                    key={index}
+                    keyboardType="number-pad"
+                    maxLength={1}
+                    onChangeText={(value) => updateDigit(value, index)}
+                    ref={(ref) => {
+                      refs.current[index] = ref;
+                    }}
+                    selectTextOnFocus
+                    style={[styles.codeInput, digit && styles.codeFilled]}
+                    value={digit}
+                  />
+                ))}
+              </View>
+              <Pressable
+                disabled={resendIn > 0}
+                onPress={() => void resend()}
+                style={styles.resend}
+              >
+                <Clock3
+                  color={colors.black}
+                  size={sizes.iconXs}
+                  strokeWidth={border.width}
+                />
+                <AppText size="small">
+                  {resendIn > 0
+                    ? `Resend in 0:${String(resendIn).padStart(2, '0')}`
+                    : 'Resend code'}
+                </AppText>
+              </Pressable>
+            </View>
+          </View>
         </View>
-        <AppText size="title">
-          Enter the{`\n`}
-          <AppText size="title" style={styles.highlight}>
-            code.
-          </AppText>
-        </AppText>
-        <AppText size="small">Sent to {phone}</AppText>
-        <View style={styles.codeRow}>
-          {digits.map((digit, index) => (
-            <TextInput
-              accessibilityLabel={`Code digit ${index + 1}`}
-              key={index}
-              keyboardType="number-pad"
-              maxLength={1}
-              onChangeText={(value) => updateDigit(value, index)}
-              ref={(ref) => {
-                refs.current[index] = ref;
-              }}
-              selectTextOnFocus
-              style={[styles.codeInput, digit && styles.codeFilled]}
-              value={digit}
-            />
-          ))}
+        <View style={styles.bottom}>
+          <Pressable onPress={() => router.back()}>
+            <AppText size="small" style={styles.link}>
+              Wrong number?
+            </AppText>
+          </Pressable>
+          {error ? (
+            <AppText accessibilityRole="alert" style={styles.error}>
+              {error}
+            </AppText>
+          ) : null}
+          <Button
+            disabled={verifying}
+            icon={Check}
+            label={verifying ? 'Checking…' : 'Verify'}
+            onPress={() => void verify()}
+          />
         </View>
-        <Pressable onPress={() => router.back()}>
-          <AppText size="small" style={styles.link}>
-            Wrong number?
-          </AppText>
-        </Pressable>
-        {error ? (
-          <AppText size="small" style={styles.error}>
-            {error}
-          </AppText>
-        ) : null}
-        <Button
-          disabled={verifying}
-          icon={Check}
-          label={verifying ? 'Checking…' : 'Verify'}
-          onPress={() => void verify()}
-          style={styles.button}
-        />
       </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, gap: spacing.md, padding: spacing.lg },
+  page: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: spacing.xl,
+    paddingTop: spacing.lg,
+  },
+  top: { gap: spacing.lg },
   progress: { flexDirection: 'row', gap: spacing.xs },
   progressActive: {
     backgroundColor: colors.black,
     borderRadius: radius.pill,
     flex: 1,
-    height: border.width * 2,
+    height: 6,
   },
   progressRest: {
-    borderColor: colors.black,
+    backgroundColor: colors.outlineVariant,
     borderRadius: radius.pill,
-    borderWidth: border.width,
     flex: 1,
-    height: border.width * 2,
+    height: 6,
   },
-  highlight: { backgroundColor: colors.yellow },
+  main: { gap: spacing.lg },
+  heading: { gap: spacing.xs },
+  highlight: {
+    backgroundColor: colors.yellow,
+    borderRadius: radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  otpBlock: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.xs },
   codeRow: {
     flexDirection: 'row',
     gap: spacing.xs,
     justifyContent: 'space-between',
-    marginTop: spacing.lg,
   },
   codeInput: {
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    borderWidth: border.width,
+    borderWidth: 1,
     color: colors.black,
-    fontFamily: typography.family,
+    fontFamily: typography.monoFamily,
     fontSize: typography.heading,
     height: sizes.otpBox,
     textAlign: 'center',
     width: layout.otpBoxWidth,
   },
-  codeFilled: { backgroundColor: colors.yellow },
+  codeFilled: {
+    backgroundColor: colors.softYellow,
+    borderColor: colors.black,
+    borderWidth: border.width,
+  },
+  resend: {
+    alignItems: 'center',
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+  },
+  bottom: { alignItems: 'stretch', gap: spacing.md },
   link: { textAlign: 'center', textDecorationLine: 'underline' },
-  error: { backgroundColor: colors.yellow, padding: spacing.xs, textAlign: 'center' },
-  button: { marginTop: 'auto' },
+  error: {
+    backgroundColor: colors.errorContainer,
+    borderColor: colors.black,
+    borderRadius: radius.sm,
+    borderWidth: border.width,
+    padding: spacing.xs,
+    textAlign: 'center',
+  },
 });

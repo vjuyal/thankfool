@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Post a Give · Step 2 — Thankfool</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="a3aa56ee77c492e2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFC226',
+        'on-primary': '#2B2118',
+        'primary-container': '#FFD35C',
+        'on-primary-container': '#2B2118',
+        'primary-tint': '#FFF0BD',
+        'on-primary-tint': '#2B2118',
+        'secondary': '#2B2118',
+        'on-secondary': '#FFFDF9',
+        'secondary-container': '#FFC226',
+        'on-secondary-container': '#2B2118',
+        'secondary-tint': '#F9F5EC',
+        'on-secondary-tint': '#2B2118',
+        'verified': '#0F766E',
+        'on-verified': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#FFFDF9',
+        'on-background': '#2B2118',
+        'surface': '#FFFDF9',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F5EC',
+        'surface-container': '#F2ECE0',
+        'surface-container-high': '#E5DDD0',
+        'on-surface': '#2B2118',
+        'on-surface-variant': '#6B5B4D',
+        'outline': '#8C7B6B',
+        'outline-variant': '#E5DDD0',
+        'ink-border': '#2B2118',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['38px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="max-w-[390px] mx-auto min-h-screen bg-surface px-page-margin pt-4 pb-8 flex flex-col justify-between gap-6">
+
+    <div class="flex flex-col gap-5">
+      <header class="flex items-center justify-between">
+        <a href="../post-give-warm/PostAGiveWarm.html" class="inline-flex items-center gap-1 min-h-[44px] font-label text-label-md text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_left</span>
+          <span data-design-text-token="label-md">Back</span>
+        </a>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">Step 2 of 3</span>
+      </header>
+
+      <h1 data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface">
+        Where can they<br>
+        <span class="bg-primary text-on-primary px-1.5 py-0.5 rounded-sm inline-block mt-1">pick it up?</span>
+      </h1>
+
+      <!-- Approximate Map Picker -->
+      <div class="relative h-56 rounded-xl bg-surface-container-low border border-outline-variant overflow-hidden flex items-center justify-center">
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 350 224" fill="none" aria-hidden="true">
+          <rect width="350" height="224" fill="#F9F5EC"></rect>
+          <path d="M0 64 L 350 86" stroke="#FFFDF9" stroke-width="10"></path>
+          <path d="M0 156 L 350 144" stroke="#FFFDF9" stroke-width="10"></path>
+          <path d="M110 0 L 130 224" stroke="#FFFDF9" stroke-width="10"></path>
+          <path d="M250 0 L 230 224" stroke="#FFFDF9" stroke-width="10"></path>
+          <circle cx="175" cy="112" r="46" fill="#FFF0BD" stroke="#2B2118" stroke-width="2" stroke-dasharray="5 4"></circle>
+        </svg>
+        <div class="relative z-10 w-10 h-10 rounded-full bg-primary border-2 border-ink-border flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px] text-on-primary" aria-hidden="true">location_on</span>
+        </div>
+      </div>
+
+      <!-- Area Input -->
+      <div class="flex flex-col gap-2">
+        <label for="pickup-area" data-design-text-token="label-sm" class="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">Area or landmark</label>
+        <input id="pickup-area" type="text" value="Maple Block, near the park gate" class="w-full min-h-[52px] px-4 py-3 rounded-md bg-surface-container-lowest border border-outline-variant font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+      </div>
+
+      <!-- Pickup Note -->
+      <div class="p-4 rounded-lg bg-surface-container-low border border-outline-variant flex items-center gap-3">
+        <span class="material-symbols-outlined text-[20px] text-on-surface-variant shrink-0" aria-hidden="true">lock</span>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">
+          Only your approximate area shows. Share the exact spot in chat.
+        </p>
+      </div>
+    </div>
+
+    <a href="../post-give-step3-warm/PostAGiveStep3Warm.html" class="w-full min-h-[52px] px-5 py-3 rounded-full bg-primary text-on-primary border-2 border-ink-border font-label text-label-lg inline-flex items-center justify-center gap-2 hover:bg-primary-container">
+      <span data-design-text-token="label-lg">Next</span>
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+    </a>
+
+  </div>
+
+
+</body></html>

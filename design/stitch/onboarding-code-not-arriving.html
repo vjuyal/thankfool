@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Onboarding · Code Not Arriving — Thankfool</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="a3aa56ee77c492e2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFC226',
+        'on-primary': '#2B2118',
+        'primary-container': '#FFD35C',
+        'on-primary-container': '#2B2118',
+        'primary-tint': '#FFF0BD',
+        'on-primary-tint': '#2B2118',
+        'secondary': '#2B2118',
+        'on-secondary': '#FFFDF9',
+        'secondary-container': '#FFC226',
+        'on-secondary-container': '#2B2118',
+        'secondary-tint': '#F9F5EC',
+        'on-secondary-tint': '#2B2118',
+        'verified': '#0F766E',
+        'on-verified': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#FFFDF9',
+        'on-background': '#2B2118',
+        'surface': '#FFFDF9',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F5EC',
+        'surface-container': '#F2ECE0',
+        'surface-container-high': '#E5DDD0',
+        'on-surface': '#2B2118',
+        'on-surface-variant': '#6B5B4D',
+        'outline': '#8C7B6B',
+        'outline-variant': '#E5DDD0',
+        'ink-border': '#2B2118',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['38px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="max-w-[390px] mx-auto min-h-screen bg-surface px-page-margin pt-6 pb-8 flex flex-col justify-between gap-6">
+
+    <!-- Stepper -->
+    <div class="grid grid-cols-4 gap-2" aria-label="Step 2 of 4">
+      <div class="h-1.5 rounded-full bg-ink-border"></div>
+      <div class="h-1.5 rounded-full bg-ink-border"></div>
+      <div class="h-1.5 rounded-full bg-outline-variant"></div>
+      <div class="h-1.5 rounded-full bg-outline-variant"></div>
+    </div>
+
+    <!-- Main Explanation -->
+    <main class="flex flex-col items-center text-center gap-4">
+      <div class="w-24 h-24 rounded-full bg-primary border-2 border-ink-border flex items-center justify-center">
+        <span class="material-symbols-outlined text-[40px] text-on-primary" aria-hidden="true">mark_email_unread</span>
+      </div>
+      <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface text-balance">
+        Didn&#39;t get <span class="bg-primary text-on-primary px-1.5 py-0.5 rounded-sm">the code?</span>
+      </h1>
+      <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+        Sent to +91 98765 43210. Try another way below.
+      </p>
+    </main>
+
+    <!-- Actions -->
+    <div class="flex flex-col items-center gap-3">
+      <a href="../onboarding-code/OnboardingCode.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[52px] px-5 py-3 rounded-full bg-primary text-on-primary border-2 border-ink-border font-label text-label-lg inline-flex items-center justify-center gap-2 hover:bg-primary-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
+        <span data-design-text-token="label-lg">Send on WhatsApp</span>
+      </a>
+
+      <a href="../onboarding-code/OnboardingCode.html" class="w-full min-h-[52px] px-5 py-3 rounded-full bg-secondary text-on-secondary border-2 border-ink-border font-label text-label-lg inline-flex items-center justify-center gap-2">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call</span>
+        <span data-design-text-token="label-lg">Call me instead</span>
+      </a>
+
+      <a href="../onboarding-phone/OnboardingPhone.html" data-design-text-token="label-md" class="min-h-[44px] px-3 inline-flex items-center justify-center font-label text-label-md text-on-surface underline underline-offset-4">
+        Change number
+      </a>
+    </div>
+
+  </div>
+
+
+</body></html>

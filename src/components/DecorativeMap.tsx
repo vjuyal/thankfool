@@ -3,36 +3,42 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { colors } from '@/src/theme';
 
-export function DecorativeMap() {
+export function DecorativeMap({ showYouDot = false }: { showYouDot?: boolean }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg height="100%" viewBox="0 0 390 520" width="100%">
-        <Rect fill={colors.mapBackground} height="520" width="390" />
-        <Path d="M230 0h160v145c-54 10-97-5-133-48z" fill={colors.mapBlock} />
+      <Svg
+        height="100%"
+        preserveAspectRatio="xMidYMid meet"
+        viewBox="0 0 390 460"
+        width="100%"
+      >
+        <Rect fill="#F9F5EC" height="460" width="390" />
         <Path
-          d="M0 360c82-55 142-11 215-49 63-33 104-58 175-41v118c-78-16-128 14-196 44C118 465 59 427 0 465z"
-          fill={colors.subtle}
+          d="M-20 80 C 80 120, 140 60, 220 110 C 300 160, 350 90, 420 130 L 420 0 L -20 0 Z"
+          fill="#E4EED8"
         />
         <Path
-          d="M56-20l31 540M-20 97l430 74M-10 251l420 52M263-10l-9 540"
-          fill="none"
-          stroke={colors.white}
-          strokeWidth="13"
+          d="M-10 290 C 90 250, 180 310, 280 260 C 340 230, 380 260, 410 250 L 410 380 C 320 350, 210 390, 120 350 C 50 320, 10 340, -10 350 Z"
+          fill="#DCEAF2"
         />
-        <Path
-          d="M65-20l31 540M-20 89l430 74"
-          fill="none"
-          stroke={colors.yellow}
-          strokeWidth="5"
-        />
-        <Path
-          d="M0 194l390 28M145 0l37 520M337 0l-14 520"
-          fill="none"
-          stroke={colors.mapBlock}
-          strokeWidth="2"
-        />
-        <Circle cx="194" cy="390" fill={colors.yellow} r="16" />
-        <Circle cx="194" cy="390" fill={colors.black} r="9" />
+        <Path d="M85 -10 L125 470" stroke="#FFFDF9" strokeWidth="14" />
+        <Path d="M275 -10 L250 470" stroke="#FFFDF9" strokeWidth="12" />
+        <Path d="M-10 175 L400 155" stroke="#FFFDF9" strokeWidth="12" />
+        <Path d="M-10 355 L400 325" stroke="#FFFDF9" strokeWidth="10" />
+        <Path d="M120 -10 L145 470" stroke="#FFF0BD" strokeWidth="4" />
+        {showYouDot ? (
+          <>
+            <Circle cx="179" cy="285" fill="#FFF0BD" r="18" />
+            <Circle
+              cx="179"
+              cy="285"
+              fill={colors.softYellow}
+              r="8"
+              stroke={colors.black}
+              strokeWidth="2"
+            />
+          </>
+        ) : null}
       </Svg>
     </View>
   );

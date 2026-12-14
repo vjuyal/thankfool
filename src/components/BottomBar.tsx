@@ -1,34 +1,23 @@
 import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
-import { List, MapPin, MessageCircle, SquarePlus } from 'lucide-react-native';
+import { List, MapPin, MessageCircle, Plus, User } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
 
-import { useAuth } from '@/src/lib/auth';
-import { border, colors, layout, radius, sizes, spacing } from '@/src/theme';
+import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
 type Tab = 'search' | 'posts' | 'chat' | 'profile';
 
 const tabs = [
   { key: 'search', label: 'Nearby', icon: MapPin, route: '/search' },
   { key: 'posts', label: 'Posts', icon: List, route: '/post' },
-  { key: 'create', label: 'Post', icon: SquarePlus, route: '/post' },
   { key: 'chat', label: 'Chats', icon: MessageCircle, route: '/chat' },
 ] as const;
 
 export function BottomBar({ active }: { active: Tab }) {
-  const { session } = useAuth();
-  const initial = String(
-    session?.user.user_metadata.first_name ?? session?.user.email ?? 'V',
-  )
-    .charAt(0)
-    .toUpperCase();
-
   return (
     <View pointerEvents="box-none" style={styles.anchor}>
-      <View pointerEvents="none" style={styles.fadeSoft} />
-      <View pointerEvents="none" style={styles.fadeStrong} />
       <View style={styles.shell}>
         <BlurView
           intensity={sizes.bottomBarBlur}
@@ -37,7 +26,7 @@ export function BottomBar({ active }: { active: Tab }) {
         />
         <View pointerEvents="none" style={styles.glassWash} />
         <View style={styles.tabs}>
-          {tabs.map(({ key, label, icon: Icon, route }) => {
+          {tabs.slice(0, 2).map(({ key, label, icon: Icon, route }) => {
             const selected = key === active;
             return (
               <View key={key} style={styles.slot}>
@@ -64,6 +53,48 @@ export function BottomBar({ active }: { active: Tab }) {
           })}
           <View style={styles.slot}>
             <Pressable
+              accessibilityLabel="Post a give"
+              accessibilityRole="button"
+              onPress={() => router.replace('/post')}
+              style={({ pressed }) => [styles.create, pressed && styles.pressed]}
+            >
+              <Plus color={colors.black} size={28} strokeWidth={3} />
+            </Pressable>
+          </View>
+          {tabs.slice(2).map(({ key, label, icon: Icon, route }) => {
+            const selected = key === active;
+            return (
+              <View key={key} style={styles.slot}>
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => router.replace(route)}
+                  style={({ pressed }) => [
+                    styles.tab,
+                    selected && styles.active,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Icon
+                    color={colors.black}
+                    fill={selected ? colors.black : colors.transparent}
+                    size={sizes.tabIcon}
+                    strokeWidth={border.width}
+                  />
+                  {key === 'chat' ? (
+                    <View style={styles.unread}>
+                      <AppText size="tab" style={styles.unreadText}>
+                        2
+                      </AppText>
+                    </View>
+                  ) : null}
+                  <AppText size="tab">{label}</AppText>
+                </Pressable>
+              </View>
+            );
+          })}
+          <View style={styles.slot}>
+            <Pressable
               accessibilityRole="tab"
               accessibilityState={{ selected: active === 'profile' }}
               onPress={() => router.replace('/profile')}
@@ -73,10 +104,12 @@ export function BottomBar({ active }: { active: Tab }) {
                 pressed && styles.pressed,
               ]}
             >
-              <View style={styles.meAvatar}>
-                <AppText size="tab">{initial}</AppText>
-                <View style={styles.online} />
-              </View>
+              <User
+                color={colors.black}
+                fill={active === 'profile' ? colors.black : colors.transparent}
+                size={sizes.tabIcon}
+                strokeWidth={border.strong}
+              />
               <AppText size="tab">Me</AppText>
             </Pressable>
           </View>
@@ -88,34 +121,18 @@ export function BottomBar({ active }: { active: Tab }) {
 
 const styles = StyleSheet.create({
   anchor: {
-    bottom: layout.bottomBarSafeGap,
+    bottom: 16,
     left: spacing.none,
     position: 'absolute',
     right: spacing.none,
     zIndex: 10,
   },
-  fadeSoft: {
-    backgroundColor: colors.fadeSoft,
-    bottom: sizes.bottomBarFloating + spacing.sm,
-    height: spacing.md,
-    left: spacing.none,
-    position: 'absolute',
-    right: spacing.none,
-  },
-  fadeStrong: {
-    backgroundColor: colors.fadeStrong,
-    bottom: sizes.bottomBarFloating,
-    height: spacing.md,
-    left: spacing.none,
-    position: 'absolute',
-    right: spacing.none,
-  },
   shell: {
     borderColor: colors.black,
     borderRadius: radius.pill,
-    borderWidth: border.width,
+    borderWidth: border.strong,
     height: sizes.bottomBarFloating,
-    marginHorizontal: layout.bottomBarMargin,
+    marginHorizontal: 16,
     overflow: 'hidden',
   },
   glassWash: {
@@ -126,35 +143,43 @@ const styles = StyleSheet.create({
     right: spacing.none,
     top: spacing.none,
   },
-  tabs: { flex: 1, flexDirection: 'row', padding: spacing.xxs },
-  slot: { flex: 1, height: layout.full, paddingHorizontal: spacing.xxs },
+  tabs: {
+    flex: 1,
+    flexDirection: 'row',
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 6,
+  },
+  slot: { flex: 1, height: '100%', paddingHorizontal: spacing.xxs },
   tab: {
     alignItems: 'center',
+    backgroundColor: colors.transparent,
     borderRadius: radius.pill,
     flex: 1,
     justifyContent: 'center',
   },
   active: { backgroundColor: colors.softYellow },
-  meAvatar: {
+  create: {
     alignItems: 'center',
+    alignSelf: 'center',
     backgroundColor: colors.yellow,
     borderColor: colors.black,
     borderRadius: radius.pill,
-    borderWidth: border.width,
-    height: sizes.tabIcon,
+    borderWidth: border.strong,
+    height: 48,
     justifyContent: 'center',
-    width: sizes.tabIcon,
+    width: 48,
   },
-  online: {
-    backgroundColor: colors.onlineGreen,
-    borderColor: colors.white,
+  unread: {
+    alignItems: 'center',
+    backgroundColor: colors.black,
     borderRadius: radius.pill,
-    borderWidth: border.width,
-    height: sizes.iconXs,
+    height: 16,
+    justifyContent: 'center',
     position: 'absolute',
-    right: -spacing.xs,
-    top: -spacing.xs,
-    width: sizes.iconXs,
+    right: 6,
+    top: 2,
+    minWidth: 16,
   },
+  unreadText: { color: colors.surface },
   pressed: { opacity: 0.65 },
 });

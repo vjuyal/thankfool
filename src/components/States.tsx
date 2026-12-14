@@ -26,13 +26,18 @@ export function EmptyState({
   title = 'Nothing',
   highlighted = 'here yet.',
   detail = 'No gives or needs nearby. Be the first.',
+  action = 'Post a give',
+  onAction = () => undefined,
+  icon = PackageOpen,
 }: StateProps) {
   return (
     <CenteredState
-      icon={PackageOpen}
+      action={action}
+      icon={icon}
       title={title}
       highlighted={highlighted}
       detail={detail}
+      onAction={onAction}
     />
   );
 }
@@ -110,19 +115,19 @@ function CenteredState({
   return (
     <View style={styles.centered}>
       <View style={styles.stateIcon}>
-        <Icon color={colors.black} size={sizes.iconHero} strokeWidth={border.width} />
+        <Icon color={colors.black} size={40} strokeWidth={border.strong} />
       </View>
-      <AppText size="title" style={styles.centerText}>
+      <AppText size="title" style={[styles.centerText, styles.headline]}>
         {title}{' '}
         <AppText size="title" style={styles.highlight}>
           {highlighted}
         </AppText>
       </AppText>
-      <AppText size="small" style={styles.centerText}>
+      <AppText style={styles.centerText} tone="muted">
         {detail}
       </AppText>
       {action && onAction ? (
-        <Button label={action} onPress={onAction} style={styles.action} variant="black" />
+        <Button label={action} onPress={onAction} style={styles.action} />
       ) : null}
     </View>
   );
@@ -132,27 +137,32 @@ const styles = StyleSheet.create({
   centered: {
     alignItems: 'center',
     flex: 1,
+    gap: spacing.md,
     justifyContent: 'center',
     padding: spacing.lg,
+    paddingBottom: sizes.bottomBarClearance,
   },
   stateIcon: {
     alignItems: 'center',
     backgroundColor: colors.yellow,
     borderColor: colors.black,
     borderRadius: radius.pill,
-    borderWidth: border.width,
-    height: sizes.stateIcon,
+    borderWidth: border.strong,
+    height: 96,
     justifyContent: 'center',
-    marginBottom: spacing.md,
-    width: sizes.stateIcon,
+    width: 96,
   },
   centerText: { textAlign: 'center' },
-  highlight: { backgroundColor: colors.yellow },
+  headline: { fontSize: 26, lineHeight: 32 },
+  highlight: {
+    backgroundColor: colors.yellow,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xxs,
+  },
   action: {
-    bottom: spacing.md,
-    left: spacing.md,
-    position: 'absolute',
-    right: spacing.md,
+    marginTop: spacing.xs,
+    width: layout.full,
   },
   loading: { gap: spacing.sm, padding: spacing.md },
   skeletonCard: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },

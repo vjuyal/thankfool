@@ -9,36 +9,96 @@ import {
   Utensils,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Avatar, DecorativeMap, LoadingState } from '@/src/components';
+import {
+  AppText,
+  Avatar,
+  Button,
+  DecorativeMap,
+  LoadingState,
+  UrgencyBadge,
+  categoryIcons,
+} from '@/src/components';
+import { getOrCreateChat } from '@/src/lib/chat';
+import { formatDistance } from '@/src/lib/format';
 import { getNearbyPost } from '@/src/lib/nearby';
-import { placeholderImages } from '@/src/lib/placeholders';
 import { NearbyPost } from '@/src/lib/types';
 import { border, colors, layout, radius, sizes, spacing } from '@/src/theme';
 
 export default function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [post, setPost] = useState<NearbyPost>();
+  const [photoIndex, setPhotoIndex] = useState(0);
   const [comingSoon, setComingSoon] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
+  const [chatError, setChatError] = useState<string>();
 
   useEffect(() => {
     void getNearbyPost(id).then(setPost);
   }, [id]);
 
   if (!post) return <LoadingState />;
+  const distance = formatDistance(post.distanceM);
+  const CategoryIcon = categoryIcons[post.category];
+  const photoUrls = post.photoUrls?.length
+    ? post.photoUrls
+    : post.photoUrl
+      ? [post.photoUrl]
+      : [];
+
+  const openChat = async () => {
+    setOpeningChat(true);
+    setChatError(undefined);
+    try {
+      const chatId = await getOrCreateChat(post.id);
+      router.push({ pathname: '/chat/[id]', params: { id: chatId } });
+    } catch {
+      setChatError('Could not open this chat. Try again.');
+    } finally {
+      setOpeningChat(false);
+    }
+  };
 
   return (
     <View style={styles.screen}>
       <View style={styles.hero}>
-        {/* PLACEHOLDER: replace with real photo */}
-        <Image
-          resizeMode="cover"
-          source={placeholderImages[post.image]}
-          style={styles.photo}
-        />
+        {photoUrls.length > 0 ? (
+          <ScrollView
+            horizontal
+            onMomentumScrollEnd={(event) =>
+              setPhotoIndex(
+                Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1)),
+              )
+            }
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            style={styles.photo}
+          >
+            {photoUrls.map((photoUrl) => (
+              <Image
+                key={photoUrl}
+                resizeMode="cover"
+                source={{ uri: photoUrl }}
+                style={[styles.photo, { width }]}
+              />
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={[styles.photo, styles.photoFallback]}>
+            <CategoryIcon color={colors.black} size={72} strokeWidth={border.width} />
+          </View>
+        )}
         <View style={[styles.heroControls, { top: insets.top + spacing.sm }]}>
           <RoundControl
             accessibilityLabel="Go back"
@@ -52,7 +112,9 @@ export default function DetailScreen() {
           />
         </View>
         <View style={styles.counter}>
-          <AppText tone="inverse">1/{post.photoCount ?? 1}</AppText>
+          <AppText tone="inverse">
+            {photoUrls.length > 0 ? photoIndex + 1 : 1}/{Math.max(photoUrls.length, 1)}
+          </AppText>
         </View>
       </View>
 
@@ -64,31 +126,44 @@ export default function DetailScreen() {
             selected
           />
           {post.timeLeft ? <DetailChip icon={Clock3} label={post.timeLeft} /> : null}
-          {post.urgency ? <DetailChip inverted label={post.urgency} /> : null}
+          {post.urgency ? <UrgencyBadge label={post.urgency} showIcon={false} /> : null}
+          {post.status === 'reserved' ? <DetailChip label="Reserved" selected /> : null}
+          {post.status === 'picked_up' ? <DetailChip label="Picked up" /> : null}
         </View>
-        <AppText size="display">{post.title}</AppText>
-        {post.description ? (
-          <AppText style={styles.description}>{post.description}</AppText>
-        ) : null}
+        <View style={styles.titleBlock}>
+          <AppText style={styles.detailTitle}>{post.title}</AppText>
+          {post.description && post.description !== post.title ? (
+            <AppText style={styles.description}>{post.description}</AppText>
+          ) : null}
+        </View>
         <View style={styles.divider} />
         <View style={styles.poster}>
           <Avatar firstName={post.firstName} verified />
           <View style={styles.posterCopy}>
             <AppText size="heading">{post.firstName}</AppText>
             <AppText size="small" tone="muted">
-              {post.history} · {post.distanceBand.toLowerCase()}
+              {post.history}
             </AppText>
           </View>
           <View style={styles.distance}>
             <MapPin color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
-            <AppText>{post.distance}</AppText>
+            <AppText size="tiny">{distance}</AppText>
           </View>
         </View>
-        <View style={styles.mapCard}>
-          <DecorativeMap />
-          <View style={styles.approximateArea} />
+        <View style={styles.mapSection}>
+          <View style={styles.mapCard}>
+            <DecorativeMap />
+            <View style={styles.approximateArea} />
+          </View>
           <View style={styles.mapCaption}>
-            <AppText size="small">Approximate area. Exact spot shared in chat.</AppText>
+            <MapPin
+              color={colors.bodyMuted}
+              size={sizes.iconXs}
+              strokeWidth={border.width}
+            />
+            <AppText size="tiny" style={styles.mapCaptionText} tone="muted">
+              Approximate area only. Exact locations never enter Thankfool.
+            </AppText>
           </View>
         </View>
       </ScrollView>
@@ -99,23 +174,22 @@ export default function DetailScreen() {
           { paddingBottom: Math.max(insets.bottom, spacing.sm) },
         ]}
       >
-        {comingSoon ? (
+        {chatError ? (
+          <AppText size="small" style={styles.comingSoon}>
+            {chatError}
+          </AppText>
+        ) : comingSoon ? (
           <AppText size="small" style={styles.comingSoon}>
             Coming soon
           </AppText>
         ) : null}
         <View style={styles.actions}>
-          <Pressable
-            onPress={() => setComingSoon(true)}
-            style={({ pressed }) => [styles.message, pressed && styles.pressed]}
-          >
-            <MessageCircle
-              color={colors.white}
-              size={sizes.iconMd}
-              strokeWidth={border.width}
-            />
-            <AppText tone="inverse">Message {post.firstName}</AppText>
-          </Pressable>
+          <Button
+            icon={MessageCircle}
+            label={openingChat ? 'Opening…' : `Message ${post.firstName}`}
+            onPress={() => void openChat()}
+            style={styles.messageButton}
+          />
           <Pressable
             accessibilityLabel="Share"
             onPress={() => setComingSoon(true)}
@@ -151,41 +225,32 @@ function RoundControl({
 
 function DetailChip({
   icon: Icon,
-  inverted,
   label,
   selected,
 }: {
   icon?: typeof Utensils;
-  inverted?: boolean;
   label: string;
   selected?: boolean;
 }) {
   return (
-    <View
-      style={[
-        styles.chip,
-        selected && styles.selectedChip,
-        inverted && styles.invertedChip,
-      ]}
-    >
+    <View style={[styles.chip, selected && styles.selectedChip]}>
       {Icon ? (
-        <Icon
-          color={inverted ? colors.yellow : colors.black}
-          size={sizes.iconSm}
-          strokeWidth={border.width}
-        />
+        <Icon color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
       ) : null}
-      <AppText size="small" tone={inverted ? 'yellow' : 'default'}>
-        {label}
-      </AppText>
+      <AppText size="small">{label}</AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: colors.white, flex: 1 },
+  screen: { backgroundColor: colors.surface, flex: 1 },
   hero: { height: sizes.detailHero, position: 'relative' },
   photo: { height: layout.full, width: layout.full },
+  photoFallback: {
+    alignItems: 'center',
+    backgroundColor: colors.softYellow,
+    justifyContent: 'center',
+  },
   heroControls: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -196,7 +261,7 @@ const styles = StyleSheet.create({
   roundControl: {
     alignItems: 'center',
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.pill,
     borderWidth: border.width,
     height: sizes.detailControl,
@@ -214,19 +279,19 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.white,
-    borderColor: colors.black,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderTopWidth: border.width,
+    borderColor: colors.outlineVariant,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderTopWidth: border.strong,
     flex: 1,
     marginTop: -spacing.lg,
   },
-  sheetContent: { gap: spacing.md, padding: spacing.lg },
+  sheetContent: { gap: 20, paddingHorizontal: 20, paddingVertical: 20 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: {
     alignItems: 'center',
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.pill,
     borderWidth: border.width,
     flexDirection: 'row',
@@ -234,15 +299,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
-  selectedChip: { backgroundColor: colors.yellow },
-  invertedChip: { backgroundColor: colors.black },
+  selectedChip: {
+    backgroundColor: colors.softYellow,
+    borderColor: colors.black,
+    borderWidth: border.width,
+  },
+  titleBlock: { gap: spacing.xs },
+  detailTitle: { fontSize: 26, lineHeight: 32 },
   description: { color: colors.bodyMuted },
-  divider: { backgroundColor: colors.black, height: border.width },
+  divider: { backgroundColor: colors.outlineVariant, height: border.width },
   poster: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   posterCopy: { flex: 1 },
   distance: {
     alignItems: 'center',
-    borderColor: colors.black,
+    backgroundColor: colors.surfaceLow,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.pill,
     borderWidth: border.width,
     flexDirection: 'row',
@@ -251,13 +322,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   mapCard: {
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.lg,
     borderWidth: border.width,
     height: sizes.detailMap,
     overflow: 'hidden',
     position: 'relative',
   },
+  mapSection: { gap: spacing.xs },
   approximateArea: {
     backgroundColor: colors.softYellow,
     borderColor: colors.muted,
@@ -271,38 +343,25 @@ const styles = StyleSheet.create({
     width: sizes.iconHero,
   },
   mapCaption: {
-    backgroundColor: colors.white,
-    borderColor: colors.black,
-    borderRadius: radius.pill,
-    borderWidth: border.width,
-    bottom: spacing.xs,
-    left: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    position: 'absolute',
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xxs,
   },
+  mapCaptionText: { flex: 1 },
   actionArea: {
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderTopWidth: border.width,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
   },
   comingSoon: { marginBottom: spacing.xs, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: spacing.sm },
-  message: {
-    alignItems: 'center',
-    backgroundColor: colors.black,
-    borderRadius: radius.pill,
-    flex: 1,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    height: sizes.button,
-    justifyContent: 'center',
-  },
+  messageButton: { flex: 1 },
   share: {
     alignItems: 'center',
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.pill,
     borderWidth: border.width,
     height: sizes.button,

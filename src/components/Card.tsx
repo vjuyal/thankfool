@@ -13,7 +13,7 @@ export function Card({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.lg,
     borderWidth: border.width,
     padding: spacing.sm,

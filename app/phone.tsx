@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ArrowRight, Check, Gift, Lock } from 'lucide-react-native';
+import { ArrowRight, ChevronDown, Gift, Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -10,18 +10,20 @@ import {
   View,
 } from 'react-native';
 
-import { AppText, Button, Card, Chip, Screen } from '@/src/components';
+import { AppText, Button, Chip, Screen } from '@/src/components';
 import { isSupabaseConfigured, supabase } from '@/src/lib/supabase';
 import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
-function normalizePhone(raw: string) {
+function normalizePhone(raw: string, countryCode: '+1' | '+91') {
   const digits = raw.replace(/\D/g, '');
-  return digits.startsWith('1') ? `+${digits}` : `+1${digits}`;
+  const countryDigits = countryCode.slice(1);
+  return digits.startsWith(countryDigits) ? `+${digits}` : `${countryCode}${digits}`;
 }
 
 export default function PhoneScreen() {
   const [phone, setPhone] = useState('');
-  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [countryCode, setCountryCode] = useState<'+1' | '+91'>('+91');
+  const ageConfirmed = true;
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,9 +36,9 @@ export default function PhoneScreen() {
       setError('Add the Supabase values from .env.example to .env first.');
       return;
     }
-    const normalized = normalizePhone(phone);
-    if (normalized.length < 12) {
-      setError('Enter a complete US phone number.');
+    const normalized = normalizePhone(phone, countryCode);
+    if (phone.replace(/\D/g, '').length < 10) {
+      setError('Enter a complete phone number.');
       return;
     }
     setSending(true);
@@ -59,107 +61,154 @@ export default function PhoneScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.page}
       >
-        <Chip icon={Gift} label="Free. Nearby." selected />
-        <View style={styles.heading}>
-          <AppText size="authTitle">Be Thankfool.</AppText>
-          <AppText size="authTitle" style={styles.highlight}>
-            {"It's priceless."}
-          </AppText>
-        </View>
-        <AppText size="small">YOUR PHONE NUMBER</AppText>
-        <View style={styles.phoneRow}>
-          <View style={styles.prefix}>
-            <AppText size="input">+1</AppText>
+        <View style={styles.top}>
+          <View accessibilityLabel="Step 1 of 4" style={styles.progress}>
+            <View style={styles.progressActive} />
+            {[1, 2, 3].map((item) => (
+              <View key={item} style={styles.progressRest} />
+            ))}
           </View>
-          <TextInput
-            accessibilityLabel="Phone number"
-            keyboardType="phone-pad"
-            onChangeText={setPhone}
-            placeholder="408 555 0142"
-            placeholderTextColor={colors.bodyMuted}
-            style={styles.input}
-            value={phone}
+          <View style={styles.heading}>
+            <Chip compact icon={Gift} label="Nearby. Priceless." selected />
+            <AppText size="authTitle" style={styles.title}>
+              Be Thankfool.{`\n`}
+              <AppText size="authTitle" style={styles.highlight}>
+                {"It's priceless."}
+              </AppText>
+            </AppText>
+          </View>
+          <View style={styles.form}>
+            <AppText size="tiny" style={styles.label}>
+              YOUR PHONE NUMBER
+            </AppText>
+            <View style={styles.phoneRow}>
+              <Pressable
+                accessibilityLabel="Country code"
+                onPress={() =>
+                  setCountryCode((value) => (value === '+91' ? '+1' : '+91'))
+                }
+                style={styles.prefix}
+              >
+                <AppText size="input">{countryCode}</AppText>
+                <ChevronDown
+                  color={colors.black}
+                  size={sizes.iconSm}
+                  strokeWidth={border.width}
+                />
+              </Pressable>
+              <TextInput
+                accessibilityLabel="Phone number"
+                keyboardType="phone-pad"
+                onChangeText={setPhone}
+                placeholder={countryCode === '+91' ? '98765 43210' : '408 555 0142'}
+                placeholderTextColor={colors.black}
+                style={styles.input}
+                value={phone}
+              />
+            </View>
+            <AppText>{"We text you a code. That's it."}</AppText>
+          </View>
+        </View>
+        <View style={styles.bottom}>
+          {error ? (
+            <AppText accessibilityRole="alert" style={styles.error}>
+              {error}
+            </AppText>
+          ) : null}
+          <Pressable
+            style={styles.privateCard}
+          >
+            <Lock color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
+            <AppText style={styles.privateCopy}>
+              Your number stays private. 18+ only.
+            </AppText>
+          </Pressable>
+          <Button
+            disabled={sending}
+            icon={ArrowRight}
+            label={sending ? 'Sending…' : 'Send code'}
+            onPress={() => void sendCode()}
           />
         </View>
-        <AppText size="small">{"We text you a code. That's it."}</AppText>
-        <Pressable
-          onPress={() => setAgeConfirmed((value) => !value)}
-          style={styles.checkboxRow}
-        >
-          <View style={[styles.checkbox, ageConfirmed && styles.checkboxChecked]}>
-            {ageConfirmed ? <Check color={colors.black} size={sizes.iconSm} /> : null}
-          </View>
-          <AppText size="small">I confirm I am 18 or older.</AppText>
-        </Pressable>
-        {error ? (
-          <AppText size="small" style={styles.error}>
-            {error}
-          </AppText>
-        ) : null}
-        <Card style={styles.privateCard}>
-          <Lock color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
-          <AppText size="small">Your number stays private.{`\n`}18+ only.</AppText>
-        </Card>
-        <Button
-          disabled={sending}
-          icon={ArrowRight}
-          label={sending ? 'Sending…' : 'Send code'}
-          onPress={() => void sendCode()}
-          style={styles.fullWidth}
-        />
       </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { alignItems: 'flex-start', flex: 1, gap: spacing.md, padding: spacing.lg },
-  heading: { marginVertical: spacing.md },
+  page: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: spacing.xl,
+    paddingTop: spacing.lg,
+  },
+  top: { gap: spacing.lg },
+  progress: { flexDirection: 'row', gap: spacing.xs },
+  progressActive: {
+    backgroundColor: colors.black,
+    borderRadius: radius.pill,
+    flex: 1,
+    height: 6,
+  },
+  progressRest: {
+    backgroundColor: colors.outlineVariant,
+    borderRadius: radius.pill,
+    flex: 1,
+    height: 6,
+  },
+  heading: { alignItems: 'flex-start', gap: spacing.xs },
+  title: { marginTop: spacing.xxs },
   highlight: {
     alignSelf: 'flex-start',
     backgroundColor: colors.yellow,
-    paddingHorizontal: spacing.xxs,
-    paddingVertical: spacing.xxs,
+    borderRadius: radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
   },
+  form: { gap: spacing.sm, paddingTop: spacing.xs },
+  label: { letterSpacing: 1.1 },
   phoneRow: { flexDirection: 'row', gap: spacing.sm, width: layout.full },
   prefix: {
     alignItems: 'center',
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    borderWidth: border.width,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
     height: sizes.input,
     justifyContent: 'center',
-    width: sizes.stateIcon,
+    width: 96,
   },
   input: {
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.md,
-    borderWidth: border.width,
+    borderWidth: 1,
     color: colors.black,
     flex: 1,
-    fontFamily: typography.family,
+    fontFamily: typography.monoFamily,
     fontSize: typography.input,
     height: sizes.input,
     paddingHorizontal: spacing.md,
   },
-  checkboxRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
-  checkbox: {
-    alignItems: 'center',
+  bottom: { gap: spacing.sm },
+  error: {
+    backgroundColor: colors.errorContainer,
     borderColor: colors.black,
     borderRadius: radius.sm,
     borderWidth: border.width,
-    height: sizes.iconLg,
-    justifyContent: 'center',
-    width: sizes.iconLg,
+    padding: spacing.xs,
   },
-  checkboxChecked: { backgroundColor: colors.yellow },
-  error: { color: colors.black, backgroundColor: colors.yellow, padding: spacing.xs },
   privateCard: {
     alignItems: 'center',
+    backgroundColor: colors.surfaceLow,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.lg,
+    borderWidth: border.width,
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: 'auto',
+    padding: spacing.md,
     width: layout.full,
   },
-  fullWidth: { width: layout.full },
+  privateCopy: { flex: 1 },
 });

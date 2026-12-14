@@ -21,7 +21,7 @@ export function ComingSoon({
   return (
     <Screen>
       <View style={styles.header}>
-        <AppText size="heading">{title}</AppText>
+        <AppText size="display">{title}</AppText>
       </View>
       <View style={styles.center}>
         <View style={styles.icon}>
@@ -33,7 +33,7 @@ export function ComingSoon({
             soon.
           </AppText>
         </AppText>
-        <AppText size="small" style={styles.detail}>
+        <AppText size="small" style={styles.detail} tone="muted">
           {detail}
         </AppText>
       </View>
@@ -43,24 +43,30 @@ export function ComingSoon({
 }
 
 const styles = StyleSheet.create({
-  header: { padding: spacing.md },
+  header: { paddingHorizontal: 20, paddingTop: 20 },
   center: {
     alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    padding: spacing.lg,
+    padding: 20,
+    paddingBottom: sizes.bottomBarClearance,
   },
   icon: {
     alignItems: 'center',
     backgroundColor: colors.yellow,
     borderColor: colors.black,
     borderRadius: radius.pill,
-    borderWidth: border.width,
-    height: sizes.stateIcon,
+    borderWidth: border.strong,
+    height: 96,
     justifyContent: 'center',
     marginBottom: spacing.md,
-    width: sizes.stateIcon,
+    width: 96,
   },
-  highlight: { backgroundColor: colors.yellow },
+  highlight: {
+    backgroundColor: colors.yellow,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xxs,
+  },
   detail: { marginTop: spacing.sm, textAlign: 'center' },
 });

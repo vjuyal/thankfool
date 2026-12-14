@@ -1,0 +1,176 @@
+import { RealtimeChannel } from '@supabase/supabase-js';
+
+import { supabase } from './supabase';
+
+export type ChatDetails = {
+  id: string;
+  postId: string;
+  giverId: string;
+  claimerId: string;
+  postTitle: string;
+  otherFirstName: string;
+  createdAt: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  chatId: string;
+  senderId: string;
+  body: string;
+  kind: 'text' | 'system';
+  createdAt: string;
+};
+
+export type ChatPickupState = {
+  postStatus: 'open' | 'reserved' | 'picked_up' | 'expired';
+  pickupStatus?: 'reserved' | 'picked_up';
+  claimerFirstName: string;
+  viewerRole: 'giver' | 'claimer';
+};
+
+type ChatDetailsRow = {
+  id: string;
+  post_id: string;
+  giver_id: string;
+  claimer_id: string;
+  post_title: string;
+  other_first_name: string | null;
+  created_at: string;
+};
+
+type ChatMessageRow = {
+  id: string;
+  chat_id: string;
+  sender_id: string;
+  body: string;
+  kind: 'text' | 'system';
+  created_at: string;
+};
+
+type ChatPickupStateRow = {
+  post_status: ChatPickupState['postStatus'];
+  pickup_status: ChatPickupState['pickupStatus'] | null;
+  claimer_first_name: string | null;
+  viewer_role: ChatPickupState['viewerRole'];
+};
+
+function toDetails(row: ChatDetailsRow): ChatDetails {
+  return {
+    id: row.id,
+    postId: row.post_id,
+    giverId: row.giver_id,
+    claimerId: row.claimer_id,
+    postTitle: row.post_title,
+    otherFirstName: row.other_first_name ?? 'Neighbor',
+    createdAt: row.created_at,
+  };
+}
+
+function toMessage(row: ChatMessageRow): ChatMessage {
+  return {
+    id: row.id,
+    chatId: row.chat_id,
+    senderId: row.sender_id,
+    body: row.body,
+    kind: row.kind,
+    createdAt: row.created_at,
+  };
+}
+
+export async function getOrCreateChat(postId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('get_or_create_chat', {
+    post_id: postId,
+  });
+  if (error) throw error;
+  if (!data) throw new Error('Chat was not created.');
+  return data as string;
+}
+
+export async function getChatDetails(chatId: string): Promise<ChatDetails> {
+  const { data, error } = await supabase
+    .rpc('get_chat_details', { chat_id: chatId })
+    .single();
+  if (error) throw error;
+  return toDetails(data as ChatDetailsRow);
+}
+
+export async function getChats(): Promise<ChatDetails[]> {
+  const { data, error } = await supabase
+    .from('chats')
+    .select('id')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return Promise.all((data ?? []).map((chat) => getChatDetails(chat.id)));
+}
+
+export async function getMessages(chatId: string): Promise<ChatMessage[]> {
+  const { data, error } = await supabase
+    .from('messages')
+    .select('id, chat_id, sender_id, body, kind, created_at')
+    .eq('chat_id', chatId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as ChatMessageRow[]).map(toMessage);
+}
+
+export async function getChatPickupState(chatId: string): Promise<ChatPickupState> {
+  const { data, error } = await supabase
+    .rpc('get_chat_pickup_state', { chat_id: chatId })
+    .single();
+  if (error) throw error;
+  const row = data as ChatPickupStateRow;
+  return {
+    postStatus: row.post_status,
+    pickupStatus: row.pickup_status ?? undefined,
+    claimerFirstName: row.claimer_first_name ?? 'Neighbor',
+    viewerRole: row.viewer_role,
+  };
+}
+
+export async function reservePost(chatId: string): Promise<void> {
+  const { error } = await supabase.rpc('reserve_post', { chat_id: chatId });
+  if (error) throw error;
+}
+
+export async function confirmPickup(chatId: string): Promise<void> {
+  const { error } = await supabase.rpc('confirm_pickup', { chat_id: chatId });
+  if (error) throw error;
+}
+
+export async function sendMessage(chatId: string, body: string): Promise<ChatMessage> {
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) throw new Error('Authentication required.');
+
+  const { data, error } = await supabase
+    .from('messages')
+    .insert({ chat_id: chatId, sender_id: auth.user.id, body })
+    .select('id, chat_id, sender_id, body, kind, created_at')
+    .single();
+  if (error) throw error;
+  return toMessage(data as ChatMessageRow);
+}
+
+export async function subscribeToMessages(
+  chatId: string,
+  onMessage: (message: ChatMessage) => void,
+): Promise<RealtimeChannel> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session) throw new Error('Authentication required.');
+  await supabase.realtime.setAuth(data.session.access_token);
+
+  return supabase
+    .channel(`chat:${chatId}:${Date.now()}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `chat_id=eq.${chatId}`,
+      },
+      (payload) => onMessage(toMessage(payload.new as ChatMessageRow)),
+    )
+    .subscribe();
+}

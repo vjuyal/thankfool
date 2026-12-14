@@ -1,14 +1,13 @@
 import { ImageSourcePropType } from 'react-native';
 
-// One switch for replacing every illustrated stand-in with real post photos later.
-export const PLACEHOLDER = true;
+export const PLACEHOLDER = false;
 
 export type PlaceholderKey = 'biryani' | 'jacket' | 'water' | 'bread' | 'books';
 
 export const placeholderImages: Record<PlaceholderKey, ImageSourcePropType> = {
-  biryani: require('../../assets/placeholder/biryani.png'),
-  jacket: require('../../assets/placeholder/jacket.png'),
+  biryani: require('../../assets/stitch/veg-biryani.jpg'),
+  jacket: require('../../assets/stitch/welcome-warm-jacket.jpg'),
   water: require('../../assets/placeholder/water.png'),
-  bread: require('../../assets/placeholder/bread.png'),
+  bread: require('../../assets/stitch/welcome-fresh-bread.jpg'),
   books: require('../../assets/placeholder/books.png'),
 };

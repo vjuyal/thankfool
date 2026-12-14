@@ -16,7 +16,7 @@ export function Avatar({ firstName = 'You', verified, size = 'medium' }: AvatarP
       </AppText>
       {verified ? (
         <View accessibilityLabel="Tick badge" style={styles.badge}>
-          <Check color={colors.white} size={sizes.iconXs} strokeWidth={border.width} />
+          <Check color={colors.white} size={10} strokeWidth={border.strong} />
         </View>
       ) : null}
     </View>
@@ -26,23 +26,23 @@ export function Avatar({ firstName = 'You', verified, size = 'medium' }: AvatarP
 const styles = StyleSheet.create({
   avatar: {
     alignItems: 'center',
-    backgroundColor: colors.yellow,
+    backgroundColor: colors.softYellow,
     borderColor: colors.black,
     borderRadius: radius.pill,
-    borderWidth: border.width,
+    borderWidth: border.strong,
     justifyContent: 'center',
   },
   badge: {
     alignItems: 'center',
-    backgroundColor: colors.black,
-    borderColor: colors.white,
+    backgroundColor: colors.verified,
+    borderColor: colors.surface,
     borderRadius: radius.pill,
-    borderWidth: border.width,
+    borderWidth: border.strong,
     bottom: -spacing.xxs,
-    height: sizes.iconMd,
+    height: 16,
     justifyContent: 'center',
     position: 'absolute',
     right: -spacing.xxs,
-    width: sizes.iconMd,
+    width: 16,
   },
 });

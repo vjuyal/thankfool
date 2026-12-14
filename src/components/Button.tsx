@@ -3,7 +3,7 @@ import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native'
 
 import { AppText } from './AppText';
 
-import { border, colors, offset, radius, sizes, spacing } from '@/src/theme';
+import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
 type ButtonProps = {
   label: string;
@@ -29,26 +29,16 @@ export function Button({
         ? colors.black
         : colors.white;
   const textTone = variant === 'black' ? 'yellow' : 'default';
-  const hasOffset = variant !== 'black';
-
   return (
-    <View
-      style={[
-        styles.container,
-        { height: sizes.button + (hasOffset ? offset.button : spacing.none) },
-        style,
-      ]}
-    >
-      {hasOffset ? <View pointerEvents="none" style={styles.offset} /> : null}
+    <View style={[styles.container, style]}>
       <Pressable
         accessibilityRole="button"
         disabled={disabled}
         onPress={onPress}
         style={({ pressed }) => [
           styles.button,
-          { backgroundColor, opacity: disabled ? 0.45 : 1 },
-          pressed && hasOffset && styles.pressedOffset,
-          pressed && !hasOffset && styles.pressedBlack,
+          variant === 'white' && styles.secondary,
+          { backgroundColor, opacity: disabled ? 0.45 : pressed ? 0.72 : 1 },
         ]}
       >
         {Icon ? (
@@ -57,40 +47,24 @@ export function Button({
             size={sizes.iconSm}
           />
         ) : null}
-        <AppText tone={textTone}>{label}</AppText>
+        <AppText size="label" tone={textTone}>{label}</AppText>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { alignSelf: 'stretch', position: 'relative' },
-  offset: {
-    backgroundColor: colors.black,
-    borderRadius: radius.pill,
-    height: sizes.button,
-    left: offset.button,
-    position: 'absolute',
-    right: -offset.button,
-    top: offset.button,
-  },
+  container: { alignSelf: 'stretch', height: sizes.button },
   button: {
     alignItems: 'center',
     borderColor: colors.black,
     borderRadius: radius.pill,
-    borderWidth: border.width,
+    borderWidth: border.strong,
     flexDirection: 'row',
     gap: spacing.sm,
     height: sizes.button,
     justifyContent: 'center',
-    left: spacing.none,
     paddingHorizontal: spacing.lg,
-    position: 'absolute',
-    right: spacing.none,
-    top: spacing.none,
   },
-  pressedOffset: {
-    transform: [{ translateX: offset.button }, { translateY: offset.button }],
-  },
-  pressedBlack: { opacity: 0.65 },
+  secondary: { borderColor: colors.outlineVariant, borderWidth: border.width },
 });

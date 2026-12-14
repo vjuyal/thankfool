@@ -12,8 +12,9 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
 import { Avatar } from './Avatar';
+import { UrgencyBadge } from './UrgencyBadge';
 
-import { placeholderImages } from '@/src/lib/placeholders';
+import { formatDistance } from '@/src/lib/format';
 import { NearbyPost } from '@/src/lib/types';
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
@@ -27,6 +28,7 @@ export const categoryIcons: Record<NearbyPost['category'], LucideIcon> = {
 
 export function PostCard({ post }: { post: NearbyPost }) {
   const Icon = categoryIcons[post.category];
+  const distance = formatDistance(post.distanceM);
   const open = () => router.push({ pathname: '/detail/[id]', params: { id: post.id } });
 
   if (post.featured) {
@@ -36,23 +38,19 @@ export function PostCard({ post }: { post: NearbyPost }) {
         style={({ pressed }) => [styles.featured, pressed && styles.pressed]}
       >
         <View style={styles.featuredImageWrap}>
-          {/* PLACEHOLDER: replace with real photo */}
-          <Image
-            resizeMode="cover"
-            source={placeholderImages[post.image]}
-            style={styles.featuredImage}
-          />
-          {post.urgency ? (
-            <View style={styles.urgency}>
-              <Icon
-                color={colors.yellow}
-                size={sizes.iconSm}
-                strokeWidth={border.width}
-              />
-              <AppText size="small" tone="yellow">
-                {post.urgency}
-              </AppText>
+          {post.photoUrl ? (
+            <Image
+              resizeMode="cover"
+              source={{ uri: post.photoUrl }}
+              style={styles.featuredImage}
+            />
+          ) : (
+            <View style={styles.featuredFallback}>
+              <Icon color={colors.black} size={64} strokeWidth={border.width} />
             </View>
+          )}
+          {post.urgency ? (
+            <UrgencyBadge icon={Icon} label={post.urgency} style={styles.urgency} />
           ) : null}
           {post.timeLeft ? (
             <View style={styles.time}>
@@ -69,8 +67,13 @@ export function PostCard({ post }: { post: NearbyPost }) {
           <View style={styles.copy}>
             <AppText size="heading">{post.title}</AppText>
             <AppText size="small" tone="muted">
-              {post.firstName} · {post.distance} · {post.detail}
+              {post.firstName} · {post.detail}
             </AppText>
+            <View style={styles.tags}>
+              <View style={[styles.tag, styles.distance]}>
+                <AppText size="tiny">{distance}</AppText>
+              </View>
+            </View>
           </View>
           <Avatar size="small" verified />
         </View>
@@ -84,29 +87,28 @@ export function PostCard({ post }: { post: NearbyPost }) {
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.thumbnailWrap}>
-        {post.kind === 'need' ? (
-          <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />
+        {post.photoUrl ? (
+          <Image source={{ uri: post.photoUrl }} style={styles.thumbnail} />
         ) : (
-          // PLACEHOLDER: replace with real photo
-          <Image source={placeholderImages[post.image]} style={styles.thumbnail} />
+          <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />
         )}
       </View>
       <View style={styles.copy}>
-        <AppText size="heading">{post.title}</AppText>
-        <AppText size="small" tone="muted">
+        <AppText size="input">{post.title}</AppText>
+        <AppText tone="muted">
           {post.firstName} · {post.detail}
         </AppText>
         <View style={styles.tags}>
           <View style={styles.tag}>
             <Icon color={colors.black} size={sizes.iconXs} strokeWidth={border.width} />
-            <AppText size="small">
+            <AppText size="tiny">
               {post.kind === 'need'
                 ? 'Need'
                 : post.category.charAt(0).toUpperCase() + post.category.slice(1)}
             </AppText>
           </View>
           <View style={[styles.tag, styles.distance]}>
-            <AppText size="small">{post.distance}</AppText>
+            <AppText size="tiny">{distance}</AppText>
           </View>
         </View>
       </View>
@@ -117,29 +119,29 @@ export function PostCard({ post }: { post: NearbyPost }) {
 const styles = StyleSheet.create({
   featured: {
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.lg,
     borderWidth: border.width,
     overflow: 'hidden',
   },
   featuredImageWrap: { height: sizes.featuredImage, position: 'relative' },
   featuredImage: { height: '100%', width: '100%' },
-  urgency: {
+  featuredFallback: {
     alignItems: 'center',
-    backgroundColor: colors.black,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    gap: spacing.xxs,
+    backgroundColor: colors.softYellow,
+    height: '100%',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  urgency: {
     left: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
     position: 'absolute',
     top: spacing.sm,
   },
   time: {
     alignItems: 'center',
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.pill,
     borderWidth: border.width,
     flexDirection: 'row',
@@ -159,17 +161,17 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.lg,
     borderWidth: border.width,
     flexDirection: 'row',
     gap: spacing.sm,
-    padding: spacing.xs,
+    padding: spacing.sm,
   },
   thumbnailWrap: {
     alignItems: 'center',
     backgroundColor: colors.softYellow,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.md,
     borderWidth: border.width,
     height: sizes.rowThumbnail,
@@ -182,7 +184,7 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs },
   tag: {
     alignItems: 'center',
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.pill,
     borderWidth: border.width,
     flexDirection: 'row',
@@ -190,6 +192,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },
-  distance: { backgroundColor: colors.yellow },
+  distance: {
+    backgroundColor: colors.softYellow,
+    borderColor: colors.black,
+  },
   pressed: { opacity: 0.65 },
 });

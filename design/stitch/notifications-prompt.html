@@ -1,0 +1,137 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notifications Prompt — Thankfool</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="a3aa56ee77c492e2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFC226',
+        'on-primary': '#2B2118',
+        'primary-container': '#FFD35C',
+        'on-primary-container': '#2B2118',
+        'primary-tint': '#FFF0BD',
+        'on-primary-tint': '#2B2118',
+        'secondary': '#2B2118',
+        'on-secondary': '#FFFDF9',
+        'secondary-container': '#FFC226',
+        'on-secondary-container': '#2B2118',
+        'secondary-tint': '#F9F5EC',
+        'on-secondary-tint': '#2B2118',
+        'verified': '#0F766E',
+        'on-verified': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#FFFDF9',
+        'on-background': '#2B2118',
+        'surface': '#FFFDF9',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F9F5EC',
+        'surface-container': '#F2ECE0',
+        'surface-container-high': '#E5DDD0',
+        'on-surface': '#2B2118',
+        'on-surface-variant': '#6B5B4D',
+        'outline': '#8C7B6B',
+        'outline-variant': '#E5DDD0',
+        'ink-border': '#2B2118',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['38px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="max-w-[390px] mx-auto min-h-screen bg-surface px-page-margin pt-16 pb-10 flex flex-col justify-between">
+
+    <main class="flex-1 flex flex-col items-center justify-center text-center gap-5">
+      <div class="w-28 h-28 rounded-full bg-primary border-2 border-ink-border flex items-center justify-center">
+        <span class="material-symbols-outlined text-[48px] text-on-primary" aria-hidden="true">notifications</span>
+      </div>
+
+      <div class="flex flex-col items-center gap-2">
+        <h1 data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface">
+          Don&#39;t miss<br>
+          a <span class="bg-primary text-on-primary px-1.5 py-0.5 rounded-sm">pickup.</span>
+        </h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant max-w-[260px]">
+          New chats and nearby gives. A few a day, at most.
+        </p>
+      </div>
+    </main>
+
+    <div class="flex flex-col items-center gap-3">
+      <a href="../notifications-settings-warm/NotificationsSettingsWarm.html" class="w-full min-h-[52px] px-5 py-3 rounded-full bg-secondary text-on-secondary border-2 border-ink-border font-label text-label-lg inline-flex items-center justify-center">
+        <span data-design-text-token="label-lg">Turn on notifications</span>
+      </a>
+      <a href="../nearby-warm/NearbyWarm.html" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant py-2">
+        Not now
+      </a>
+    </div>
+
+  </div>
+
+
+</body></html>

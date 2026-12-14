@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "scheme": "thankfool",
     "userInterfaceStyle": "light",
-    "platforms": ["ios"],
+    "platforms": ["ios", "web"],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.thankfool.app"
@@ -15,10 +15,15 @@
       "expo-router",
       "expo-secure-store",
       [
-        "expo-maps",
+        "expo-location",
         {
-          "requestLocationPermission": true,
-          "locationPermission": "Thankfool uses your location only to show approximate nearby distance bands."
+          "locationWhenInUsePermission": "Thankfool uses your approximate location to show open gives and needs within 3 km."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Thankfool lets you choose photos for your give or need."
         }
       ]
     ],

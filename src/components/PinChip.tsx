@@ -15,7 +15,7 @@ import { border, colors, radius, sizes, spacing } from '@/src/theme';
 type PinChipProps = {
   icon: LucideIcon;
   label: string;
-  inverted?: boolean;
+  featured?: boolean;
   style?: StyleProp<ViewStyle>;
   image?: ImageSourcePropType;
   detail?: string;
@@ -24,25 +24,31 @@ type PinChipProps = {
 export function PinChip({
   icon: Icon,
   label,
-  inverted,
+  featured,
   style,
   image,
   detail,
 }: PinChipProps) {
   return (
-    <View style={[styles.chip, inverted && styles.inverted, style]}>
+    <View
+      style={[
+        styles.chip,
+        !detail && !image && styles.single,
+        featured && styles.featured,
+        style,
+      ]}
+    >
       {image ? (
-        // PLACEHOLDER: replace with real photo
         <Image source={image} style={styles.image} />
       ) : (
         <Icon
-          color={inverted ? colors.yellow : colors.black}
+          color={colors.black}
           size={sizes.iconSm}
           strokeWidth={border.width}
         />
       )}
       <View>
-        <AppText numberOfLines={1} size="small" tone={inverted ? 'yellow' : 'default'}>
+        <AppText numberOfLines={1} size="small">
           {label}
         </AppText>
         {detail ? (
@@ -59,20 +65,27 @@ const styles = StyleSheet.create({
   chip: {
     alignItems: 'center',
     backgroundColor: colors.white,
-    borderColor: colors.black,
+    borderColor: colors.outlineVariant,
     borderRadius: radius.pill,
     borderWidth: border.width,
     flexDirection: 'row',
-    gap: spacing.xxs,
+    gap: spacing.xs,
     minHeight: sizes.pinChip,
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
     position: 'absolute',
-    zIndex: 1,
+    zIndex: 3,
   },
-  inverted: { backgroundColor: colors.black },
+  featured: {
+    backgroundColor: colors.softYellow,
+    borderColor: colors.black,
+    borderWidth: border.width,
+  },
+  single: { minHeight: 30, paddingVertical: 6 },
   image: {
     borderRadius: radius.pill,
-    height: sizes.welcomeThumbnail,
-    width: sizes.welcomeThumbnail,
+    height: 32,
+    marginLeft: -spacing.xs,
+    width: 32,
   },
 });

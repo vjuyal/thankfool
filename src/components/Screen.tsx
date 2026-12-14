@@ -20,6 +20,6 @@ export function ScreenContent({
 }
 
 const styles = StyleSheet.create({
-  safe: { backgroundColor: colors.white, flex: 1 },
+  safe: { backgroundColor: colors.surface, flex: 1 },
   content: { flex: 1 },
 });
