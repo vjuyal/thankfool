@@ -1,0 +1,112 @@
+/* Imported only by the web implementations. Leaflet uses its own pane z-indexes. */
+.tf-map {
+  position: relative;
+  flex: 1;
+  isolation: isolate;
+  min-height: 0;
+  background: #f9f5ec;
+}
+.tf-map .leaflet-container {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  font-family: inherit;
+}
+.tf-map .leaflet-tile-pane {
+  filter: grayscale(1) brightness(1.05) contrast(0.9);
+}
+.tf-map .leaflet-control-attribution {
+  font:
+    10px/16px system-ui,
+    sans-serif;
+
+  padding: 0 5px;
+  background: rgba(255, 255, 255, 0.92);
+}
+.tf-map .leaflet-control-attribution a {
+  color: #314d5c;
+  text-decoration: underline;
+}
+.tf-map .leaflet-top {
+  top: 4px;
+}
+.tf-map .leaflet-bar {
+  border: 1px solid #ddd6ca;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: none;
+}
+.tf-map .leaflet-bar a {
+  color: #2b2118;
+  font-size: 19px;
+}
+.tf-map .leaflet-marker-icon.tf-pin {
+  background: none;
+  border: 0;
+}
+.tf-map .tf-head {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 33px;
+  height: 33px;
+  border: 2px solid white;
+  border-radius: 55% 55% 55% 12%;
+  transform: rotate(-45deg);
+  box-shadow: 0 1px 3px #26201840;
+  display: grid;
+  place-items: center;
+}
+.tf-map .tf-head > * {
+  transform: rotate(45deg);
+  font: 800 14px system-ui;
+}
+.tf-map .tf-head.selected {
+  outline: 2px solid #2b2118;
+}
+.tf-map .tf-locate {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: white;
+  border: 1px solid #ddd6ca;
+  border-radius: 50%;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1001;
+  cursor: pointer;
+}
+.tf-map .tf-tile-error {
+  position: absolute;
+  left: 10px;
+  top: 95px;
+  background: white;
+  border-radius: 10px;
+  padding: 6px;
+  font-size: 12px;
+  z-index: 999;
+}
+
+.tf-map .leaflet-bottom {
+  bottom: var(--sheet, 0px);
+}
+.tf-map .tf-distance {
+  pointer-events: none;
+  background: white;
+  color: #2b2118;
+  padding: 2px 7px;
+  border-radius: 20px;
+  box-shadow: none;
+  font: 700 11px/15px system-ui;
+  border: 1px solid #ddd6ca;
+}
+.tf-map .tf-distance:before {
+  display: none;
+}
+.tf-map .leaflet-marker-icon,
+.tf-map .leaflet-control-zoom a {
+  touch-action: manipulation;
+}

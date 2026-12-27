@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, ChevronDown, Gift, Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import {
@@ -10,49 +10,72 @@ import {
   View,
 } from 'react-native';
 
-import { AppText, Button, Chip, Screen } from '@/src/components';
-import { isSupabaseConfigured, supabase } from '@/src/lib/supabase';
+import { AppText, Button, Chip, LoadingState, Screen } from '@/src/components';
+import { useAuth } from '@/src/lib/auth';
+import { signInDestination, signInRoute } from '@/src/lib/onboarding';
+import { supabase } from '@/src/lib/supabase';
 import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
 function normalizePhone(raw: string, countryCode: '+1' | '+91') {
   const digits = raw.replace(/\D/g, '');
-  const countryDigits = countryCode.slice(1);
-  return digits.startsWith(countryDigits) ? `+${digits}` : `${countryCode}${digits}`;
+  const prefix = countryCode.slice(1);
+  const local =
+    digits.length > 10 && digits.startsWith(prefix)
+      ? digits.slice(prefix.length)
+      : digits;
+  if (!/^[\d ().+\-]+$/.test(raw) || local.length < 7 || local.length > 13) return;
+  return countryCode + local;
 }
 
 export default function PhoneScreen() {
+  const { consent, returnTo = '/search' } = useLocalSearchParams<{
+    consent?: string;
+    returnTo?: string;
+  }>();
   const [phone, setPhone] = useState('');
-  const [countryCode, setCountryCode] = useState<'+1' | '+91'>('+91');
-  const ageConfirmed = true;
-  const [sending, setSending] = useState(false);
+  const [countryCode, setCountryCode] = useState<'+1' | '+91'>('+1');
+  const { session, loading } = useAuth();
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const sendCode = async () => {
-    if (!ageConfirmed) {
-      setError('Confirm that you are 18 or older to continue.');
-      return;
-    }
-    if (!isSupabaseConfigured) {
-      setError('Add the Supabase values from .env.example to .env first.');
-      return;
-    }
-    const normalized = normalizePhone(phone, countryCode);
-    if (phone.replace(/\D/g, '').length < 10) {
+  const destination = signInDestination(returnTo);
+  if (loading) return <LoadingState />;
+  if (!session)
+    return (
+      <Redirect
+        href={signInRoute('/onboarding/gate?returnTo=' + encodeURIComponent(destination))}
+      />
+    );
+  if (consent !== '1')
+    return (
+      <Redirect
+        href={{ pathname: '/onboarding/gate', params: { returnTo: destination } }}
+      />
+    );
+
+  const savePhone = async () => {
+    const number = normalizePhone(phone.trim(), countryCode);
+    if (!number) {
       setError('Enter a complete phone number.');
       return;
     }
-    setSending(true);
+    setSaving(true);
     setError(null);
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      phone: normalized,
-      options: { data: { age_confirmed: true } },
-    });
-    setSending(false);
-    if (authError) {
-      setError(authError.message);
-      return;
+    try {
+      const { error } = await supabase.rpc('save_recovery_phone', {
+        number_input: number,
+      });
+      if (error) throw error;
+      setPhone('');
+      router.replace({
+        pathname: '/onboarding/selfie',
+        params: { returnTo: destination },
+      });
+    } catch {
+      setError('Could not save your number. Check your connection and try again.');
+    } finally {
+      setSaving(false);
     }
-    router.push({ pathname: '/code', params: { phone: normalized } });
   };
 
   return (
@@ -62,9 +85,10 @@ export default function PhoneScreen() {
         style={styles.page}
       >
         <View style={styles.top}>
-          <View accessibilityLabel="Step 1 of 4" style={styles.progress}>
+          <View accessibilityLabel="Step 2 of 4" style={styles.progress}>
             <View style={styles.progressActive} />
-            {[1, 2, 3].map((item) => (
+            <View style={styles.progressActive} />
+            {[2, 3].map((item) => (
               <View key={item} style={styles.progressRest} />
             ))}
           </View>
@@ -83,7 +107,14 @@ export default function PhoneScreen() {
             </AppText>
             <View style={styles.phoneRow}>
               <Pressable
-                accessibilityLabel="Country code"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  'Country code ' +
+                  countryCode +
+                  ', switch to ' +
+                  (countryCode === '+1' ? '+91' : '+1')
+                }
+                disabled={saving}
                 onPress={() =>
                   setCountryCode((value) => (value === '+91' ? '+1' : '+91'))
                 }
@@ -98,6 +129,8 @@ export default function PhoneScreen() {
               </Pressable>
               <TextInput
                 accessibilityLabel="Phone number"
+                editable={!saving}
+                autoComplete="tel-national"
                 keyboardType="phone-pad"
                 onChangeText={setPhone}
                 placeholder={countryCode === '+91' ? '98765 43210' : '408 555 0142'}
@@ -106,7 +139,7 @@ export default function PhoneScreen() {
                 value={phone}
               />
             </View>
-            <AppText>{"We text you a code. That's it."}</AppText>
+            <AppText>For account recovery only. We won’t send a text.</AppText>
           </View>
         </View>
         <View style={styles.bottom}>
@@ -115,19 +148,17 @@ export default function PhoneScreen() {
               {error}
             </AppText>
           ) : null}
-          <Pressable
-            style={styles.privateCard}
-          >
+          <Pressable style={styles.privateCard}>
             <Lock color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
             <AppText style={styles.privateCopy}>
-              Your number stays private. 18+ only.
+              Your number stays private and will be saved as unverified.
             </AppText>
           </Pressable>
           <Button
-            disabled={sending}
+            disabled={saving || !phone.trim()}
             icon={ArrowRight}
-            label={sending ? 'Sending…' : 'Send code'}
-            onPress={() => void sendCode()}
+            label={saving ? 'Saving…' : 'Continue to selfie'}
+            onPress={() => void savePhone()}
           />
         </View>
       </KeyboardAvoidingView>

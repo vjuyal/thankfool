@@ -6,10 +6,20 @@
     "orientation": "portrait",
     "scheme": "thankfool",
     "userInterfaceStyle": "light",
-    "platforms": ["ios", "web"],
+    "platforms": ["ios", "android", "web"],
+    "web": { "output": "static" },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.thankfool.app"
+      "bundleIdentifier": "com.thankfool.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Thankfool uses your approximate location to show what is near you."
+      }
+    },
+    "android": {
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -17,12 +27,14 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Thankfool uses your approximate location to show open gives and needs within 3 km."
+          "locationWhenInUsePermission": "Thankfool uses your approximate location to show what is near you."
         }
       ],
       [
         "expo-image-picker",
         {
+          "cameraPermission": "Thankfool uses the camera to take your verification selfie.",
+          "microphonePermission": false,
           "photosPermission": "Thankfool lets you choose photos for your give or need."
         }
       ]

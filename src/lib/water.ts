@@ -1,60 +1,117 @@
-import { getSessionPosition } from './location';
+import { CoarsePosition, getSessionPosition } from './location';
 import { RADIUS_KM } from './nearby';
+import { currentSession } from './session';
 import { supabase } from './supabase';
 import { WaterPoint, WaterType } from './types';
+import { formatWaterGateStatus, getWaterGateState } from './water-availability';
 
 type WaterPointRow = {
   id: string;
+  owner_id: string;
+  owner_first_name: string | null;
   name: string;
-  kind: 'place';
+  kind: 'place' | 'gate';
   lat: number;
   lng: number;
   water_types: WaterType[];
-  opens_at: string;
-  closes_at: string;
+  opens_at: string | null;
+  closes_at: string | null;
   owner_notes: string[];
   created_at: string;
   distance_m: number;
+  last_confirmed_at: string | null;
+  confirmation_count_month: number | null;
+  distinct_confirmers_90d: number | null;
+  verified: boolean | null;
+  viewer_confirmed: boolean | null;
 };
 
-function toWaterPoint(
-  row: WaterPointRow,
-  origin: { lat: number; lng: number },
-): WaterPoint {
-  const metersEast =
-    (row.lng - origin.lng) *
-    111_320 *
-    Math.cos((origin.lat * Math.PI) / 180);
-  const metersNorth = (row.lat - origin.lat) * 111_320;
-  const mapScale = 118 / (RADIUS_KM * 1000);
+function toWaterPoint(row: WaterPointRow, devicePosition: CoarsePosition): WaterPoint {
+  const deviceDistanceM = roundedDistanceM(
+    distanceBetween(devicePosition, { lat: row.lat, lng: row.lng }),
+  );
   return {
     id: row.id,
+    ownerId: row.owner_id,
+    ownerFirstName: row.owner_first_name ?? 'Neighbor',
     name: row.name,
     kind: row.kind,
     lat: row.lat,
     lng: row.lng,
     waterTypes: row.water_types,
-    opensAt: row.opens_at,
-    closesAt: row.closes_at,
+    opensAt: row.opens_at ?? undefined,
+    closesAt: row.closes_at ?? undefined,
     ownerNotes: row.owner_notes,
     createdAt: row.created_at,
-    distanceM: row.distance_m,
-    mapX: Math.max(28, Math.min(362, 185 + metersEast * mapScale)),
-    mapY: Math.max(40, Math.min(330, 185 - metersNorth * mapScale)),
+    distanceM: deviceDistanceM,
+    mapDistanceM: row.distance_m,
+    lastConfirmedAt: row.last_confirmed_at ?? undefined,
+    confirmationCountMonth: row.last_confirmed_at
+      ? (row.confirmation_count_month ?? undefined)
+      : undefined,
+    distinctConfirmers90d: row.last_confirmed_at
+      ? (row.distinct_confirmers_90d ?? undefined)
+      : undefined,
+    verified: row.verified ?? false,
+    viewerConfirmed: row.viewer_confirmed ?? false,
   };
 }
 
-export async function getNearbyWaterPoints(): Promise<WaterPoint[]> {
-  const position = await getSessionPosition();
-  const { data, error } = await supabase.rpc('nearby_water_points', {
-    lat: position.lat,
-    lng: position.lng,
+export async function getNearbyWaterPoints(
+  queryCenter?: CoarsePosition,
+  signal?: AbortSignal,
+): Promise<WaterPoint[]> {
+  const devicePosition = await getSessionPosition();
+  const center = queryCenter ?? devicePosition;
+  let query = supabase.rpc('nearby_water_points_with_confirmations', {
+    lat: center.lat,
+    lng: center.lng,
     radius_km: RADIUS_KM,
   });
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query;
   if (error) throw error;
-  return ((data ?? []) as WaterPointRow[]).map((row) =>
-    toWaterPoint(row, position),
+  if (signal?.aborted) return [];
+  const session = await currentSession();
+  const points = ((data ?? []) as WaterPointRow[])
+    .map((row) => toWaterPoint(row, devicePosition))
+    .sort((a, b) => (a.mapDistanceM ?? 0) - (b.mapDistanceM ?? 0));
+  return Promise.all(
+    points.map(async (point) =>
+      point.kind === 'gate' && session
+        ? { ...point, availability: await getWaterGateState(point.id) }
+        : point,
+    ),
   );
+}
+
+function distanceBetween(from: CoarsePosition, to: CoarsePosition) {
+  const earthRadiusM = 6_371_000;
+  const latitude1 = (from.lat * Math.PI) / 180;
+  const latitude2 = (to.lat * Math.PI) / 180;
+  const latitudeDelta = ((to.lat - from.lat) * Math.PI) / 180;
+  const longitudeDelta = ((to.lng - from.lng) * Math.PI) / 180;
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(latitude1) * Math.cos(latitude2) * Math.sin(longitudeDelta / 2) ** 2;
+  return earthRadiusM * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+function roundedDistanceM(distanceM: number) {
+  const step = distanceM < 1000 ? 50 : 100;
+  return Math.floor(distanceM / step) * step;
+}
+
+export async function confirmWaterPoint(waterPointId: string) {
+  if (!(await currentSession())) return;
+  const position = await getSessionPosition();
+  const { data, error } = await supabase.rpc('confirm_water_point', {
+    water_point_id: waterPointId,
+    lat: position.lat,
+    lng: position.lng,
+  });
+  if (error) throw error;
+  return data as string;
 }
 
 function minutesFromTime(value: string) {
@@ -72,6 +129,7 @@ function formatTime(value: string) {
 }
 
 export function formatWaterHours(point: Pick<WaterPoint, 'opensAt' | 'closesAt'>) {
+  if (!point.opensAt || !point.closesAt) return 'not confirmed today';
   const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
   const opens = minutesFromTime(point.opensAt);
@@ -84,4 +142,10 @@ export function formatWaterHours(point: Pick<WaterPoint, 'opensAt' | 'closesAt'>
   return openNow
     ? `open now, until ${formatTime(point.closesAt)}`
     : `closed now, opens ${formatTime(point.opensAt)}`;
+}
+
+export function formatWaterPointStatus(point: WaterPoint, now = Date.now()) {
+  return point.kind === 'gate'
+    ? formatWaterGateStatus(point.availability, now)
+    : formatWaterHours(point);
 }

@@ -1,10 +1,15 @@
 import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import { List, MapPin, MessageCircle, Plus, User } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
+import { CreateMenu } from './CreateMenu';
 
+import { useAuth } from '@/src/lib/auth';
+import { signInRoute } from '@/src/lib/onboarding';
+import { useWaterAvailability } from '@/src/lib/water-availability-context';
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
 type Tab = 'search' | 'posts' | 'chat' | 'profile';
@@ -16,9 +21,20 @@ const tabs = [
 ] as const;
 
 export function BottomBar({ active }: { active: Tab }) {
+  const { loading, session } = useAuth();
+  const { pendingCount } = useWaterAvailability();
+  const [createOpen, setCreateOpen] = useState(false);
+  const openTab = (route: (typeof tabs)[number]['route']) => {
+    if (route !== '/search' && !loading && !session) {
+      router.push(signInRoute(route));
+      return;
+    }
+    router.replace(route);
+  };
   return (
-    <View pointerEvents="box-none" style={styles.anchor}>
-      <View style={styles.shell}>
+    <>
+      <View pointerEvents="box-none" style={styles.anchor}>
+        <View style={styles.shell}>
         <BlurView
           intensity={sizes.bottomBarBlur}
           style={StyleSheet.absoluteFill}
@@ -33,7 +49,7 @@ export function BottomBar({ active }: { active: Tab }) {
                 <Pressable
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
-                  onPress={() => router.replace(route)}
+                  onPress={() => openTab(route)}
                   style={({ pressed }) => [
                     styles.tab,
                     selected && styles.active,
@@ -53,9 +69,9 @@ export function BottomBar({ active }: { active: Tab }) {
           })}
           <View style={styles.slot}>
             <Pressable
-              accessibilityLabel="Post a give"
+              accessibilityLabel="Add something"
               accessibilityRole="button"
-              onPress={() => router.replace('/post')}
+              onPress={() => setCreateOpen(true)}
               style={({ pressed }) => [styles.create, pressed && styles.pressed]}
             >
               <Plus color={colors.black} size={28} strokeWidth={3} />
@@ -68,7 +84,7 @@ export function BottomBar({ active }: { active: Tab }) {
                 <Pressable
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
-                  onPress={() => router.replace(route)}
+                  onPress={() => openTab(route)}
                   style={({ pressed }) => [
                     styles.tab,
                     selected && styles.active,
@@ -81,10 +97,10 @@ export function BottomBar({ active }: { active: Tab }) {
                     size={sizes.tabIcon}
                     strokeWidth={border.width}
                   />
-                  {key === 'chat' ? (
+                  {key === 'chat' && pendingCount > 0 ? (
                     <View style={styles.unread}>
                       <AppText size="tab" style={styles.unreadText}>
-                        2
+                        {pendingCount > 9 ? '9+' : pendingCount}
                       </AppText>
                     </View>
                   ) : null}
@@ -115,7 +131,9 @@ export function BottomBar({ active }: { active: Tab }) {
           </View>
         </View>
       </View>
-    </View>
+      </View>
+      <CreateMenu onClose={() => setCreateOpen(false)} open={createOpen} />
+    </>
   );
 }
 

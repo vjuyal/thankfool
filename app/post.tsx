@@ -1,15 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router, useFocusEffect } from 'expo-router';
-import { Camera, Clock3, Gift, Lock, Search, X } from 'lucide-react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Camera, Clock3, Droplet, Gift, Lock, Search, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
   AppText,
@@ -22,7 +15,12 @@ import {
   Screen,
   categoryIcons,
 } from '@/src/components';
+import { OwnedPostText } from '@/src/components/OwnedPostText';
+import { SessionRequired } from '@/src/components/SessionRequired';
+import { useAuth } from '@/src/lib/auth';
+import { postFormCategories } from '@/src/lib/categories';
 import { LocationOffError } from '@/src/lib/location';
+import { getVerificationAccess } from '@/src/lib/onboarding';
 import {
   MyPost,
   NOTE_LIMIT,
@@ -32,7 +30,8 @@ import {
   getPostingAccess,
   isDevPostingBypass,
 } from '@/src/lib/posts';
-import { categories, Category, PostKind } from '@/src/lib/types';
+import { Category, PostKind } from '@/src/lib/types';
+import { OwnedWaterPoint, getMyWaterPoints } from '@/src/lib/water-points';
 import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
 
 const expiryChoices = [
@@ -41,11 +40,27 @@ const expiryChoices = [
   { hours: 72 as const, label: '3 days' },
 ];
 
-export default function PostScreen() {
+export default function PostScreenRoute() {
+  return (
+    <SessionRequired>
+      <PostScreenRouteContent />
+    </SessionRequired>
+  );
+}
+
+function PostScreenRouteContent() {
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const initialKind: PostKind = params.kind === 'need' ? 'need' : 'give';
+  return <PostScreen initialKind={initialKind} key={initialKind} />;
+}
+
+function PostScreen({ initialKind }: { initialKind: PostKind }) {
+  const { postingBlocked } = useAuth();
   const [verified, setVerified] = useState(false);
   const [posts, setPosts] = useState<MyPost[]>([]);
+  const [waterPoints, setWaterPoints] = useState<OwnedWaterPoint[]>([]);
   const [loading, setLoading] = useState(true);
-  const [kind, setKind] = useState<PostKind>('give');
+  const [kind, setKind] = useState<PostKind>(initialKind);
   const [category, setCategory] = useState<Category>('food');
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
@@ -58,18 +73,30 @@ export default function PostScreen() {
     setLoading(true);
     setError(undefined);
     try {
-      const [nextVerified, nextPosts] = await Promise.all([
+      const access = await getVerificationAccess();
+      if (access === 'guest') return;
+      const devBypass = isDevPostingBypass;
+      if (access !== 'verified' && !devBypass) {
+        router.replace({
+          pathname: access === 'pending' ? '/onboarding/pending' : '/onboarding/gate',
+          params: { returnTo: `/post?kind=${initialKind}` },
+        });
+        return;
+      }
+      const [nextVerified, nextPosts, nextWaterPoints] = await Promise.all([
         getPostingAccess(),
         getMyPosts(),
+        getMyWaterPoints(),
       ]);
       setVerified(nextVerified);
       setPosts(nextPosts);
+      setWaterPoints(nextWaterPoints);
     } catch {
       setError('Could not load your posts. Try again.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [initialKind]);
 
   useFocusEffect(
     useCallback(() => {
@@ -98,6 +125,7 @@ export default function PostScreen() {
   };
 
   const submit = async () => {
+    if (postingBlocked) return;
     if (!note.trim()) {
       setError('Add a short note before posting.');
       return;
@@ -114,7 +142,7 @@ export default function PostScreen() {
         photos,
         expiryHours,
       });
-      router.push({ pathname: '/detail/[id]', params: { id: postId } });
+      if (postId) router.push({ pathname: '/detail/[id]', params: { id: postId } });
     } catch (submitError) {
       if (submitError instanceof LocationOffError) setLocationOff(true);
       else setError('Could not publish this post. Try again.');
@@ -146,7 +174,12 @@ export default function PostScreen() {
           detail="Finish your selfie to post."
           highlighted="locked."
           icon={Lock}
-          onAction={() => undefined}
+          onAction={() =>
+            router.push({
+              pathname: '/onboarding/gate',
+              params: { returnTo: `/post?kind=${initialKind}` },
+            })
+          }
           title="Posting is"
         />
         <BottomBar active="posts" />
@@ -169,7 +202,9 @@ export default function PostScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.section}>
-            <AppText size="small" tone="muted">KIND</AppText>
+            <AppText size="small" tone="muted">
+              KIND
+            </AppText>
             <View style={styles.wrap}>
               <Chip
                 icon={Gift}
@@ -189,9 +224,11 @@ export default function PostScreen() {
           </View>
 
           <View style={styles.section}>
-            <AppText size="small" tone="muted">CATEGORY</AppText>
+            <AppText size="small" tone="muted">
+              CATEGORY
+            </AppText>
             <View style={styles.wrap}>
-              {categories.map((item) => (
+              {postFormCategories.map((item) => (
                 <Chip
                   icon={categoryIcons[item]}
                   key={item}
@@ -206,7 +243,9 @@ export default function PostScreen() {
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <AppText size="small" tone="muted">SHORT NOTE</AppText>
+              <AppText size="small" tone="muted">
+                SHORT NOTE
+              </AppText>
               <AppText size="tiny" tone="muted">
                 {NOTE_LIMIT - note.length} left
               </AppText>
@@ -225,8 +264,12 @@ export default function PostScreen() {
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <AppText size="small" tone="muted">PHOTOS · OPTIONAL</AppText>
-              <AppText size="tiny" tone="muted">{photos.length} of 3</AppText>
+              <AppText size="small" tone="muted">
+                PHOTOS · OPTIONAL
+              </AppText>
+              <AppText size="tiny" tone="muted">
+                {photos.length} of 3
+              </AppText>
             </View>
             <View style={styles.photos}>
               {photos.map((photo, index) => (
@@ -239,7 +282,11 @@ export default function PostScreen() {
                     }
                     style={styles.removePhoto}
                   >
-                    <X color={colors.black} size={sizes.iconXs} strokeWidth={border.width} />
+                    <X
+                      color={colors.black}
+                      size={sizes.iconXs}
+                      strokeWidth={border.width}
+                    />
                   </Pressable>
                 </View>
               ))}
@@ -249,15 +296,23 @@ export default function PostScreen() {
                   onPress={() => void choosePhotos()}
                   style={({ pressed }) => [styles.addPhoto, pressed && styles.pressed]}
                 >
-                  <Camera color={colors.muted} size={sizes.iconMd} strokeWidth={border.width} />
-                  <AppText size="tiny" tone="muted">Photo</AppText>
+                  <Camera
+                    color={colors.muted}
+                    size={sizes.iconMd}
+                    strokeWidth={border.width}
+                  />
+                  <AppText size="tiny" tone="muted">
+                    Photo
+                  </AppText>
                 </Pressable>
               ) : null}
             </View>
           </View>
 
           <View style={styles.section}>
-            <AppText size="small" tone="muted">EXPIRES</AppText>
+            <AppText size="small" tone="muted">
+              EXPIRES
+            </AppText>
             <View style={styles.wrap}>
               {expiryChoices.map((choice) => (
                 <Chip
@@ -279,7 +334,7 @@ export default function PostScreen() {
           ) : null}
 
           <Button
-            disabled={submitting || !note.trim()}
+            disabled={postingBlocked || submitting || !note.trim()}
             icon={Gift}
             label={submitting ? 'Publishing…' : `Post ${kind}`}
             onPress={() => void submit()}
@@ -293,10 +348,45 @@ export default function PostScreen() {
               posts.map((post) => <MyPostCard key={post.id} post={post} />)
             )}
           </View>
+
+          <View style={styles.yourPosts}>
+            <AppText size="heading">Your water points</AppText>
+            {waterPoints.length === 0 ? (
+              <AppText tone="muted">Water points you add will appear here.</AppText>
+            ) : (
+              waterPoints.map((point) => (
+                <MyWaterPointCard key={point.id} point={point} />
+              ))
+            )}
+          </View>
         </ScrollView>
       )}
       <BottomBar active="posts" />
     </Screen>
+  );
+}
+
+function MyWaterPointCard({ point }: { point: OwnedWaterPoint }) {
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/water/[id]', params: { id: point.id } })}
+      style={({ pressed }) => [styles.postCard, pressed && styles.pressed]}
+    >
+      <View style={[styles.postThumb, styles.waterThumb]}>
+        <Droplet
+          color={colors.waterInk}
+          fill={colors.waterSurface}
+          size={sizes.iconLg}
+          strokeWidth={border.width}
+        />
+      </View>
+      <View style={styles.postCopy}>
+        <AppText size="input">{point.name}</AppText>
+        <AppText size="small" tone="muted">
+          {point.kind === 'place' ? 'Place' : 'Gate'} · {point.waterTypes.join(', ')}
+        </AppText>
+      </View>
+    </Pressable>
   );
 }
 
@@ -305,7 +395,7 @@ function MyPostCard({ post }: { post: MyPost }) {
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/detail/[id]', params: { id: post.id } })}
-      style={({ pressed }) => [styles.postCard, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.postCard, post.removedAt && styles.removed, pressed && styles.pressed]}
     >
       <View style={styles.postThumb}>
         {post.photoUrl ? (
@@ -315,16 +405,14 @@ function MyPostCard({ post }: { post: MyPost }) {
         )}
       </View>
       <View style={styles.postCopy}>
-        <AppText size="input">{post.note}</AppText>
-        <AppText size="small" tone="muted">
-          {post.kind === 'give' ? 'Give' : 'Need'} · {post.status.replace('_', ' ')}
-        </AppText>
+        <OwnedPostText post={post} />
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  removed: { backgroundColor: colors.surfaceLow, opacity: 0.76 },
   header: { gap: spacing.xxs, paddingHorizontal: 20, paddingTop: 20 },
   content: {
     gap: spacing.lg,
@@ -412,5 +500,6 @@ const styles = StyleSheet.create({
   },
   postPhoto: { height: '100%', width: '100%' },
   postCopy: { flex: 1 },
+  waterThumb: { backgroundColor: colors.waterSurface },
   pressed: { opacity: 0.65 },
 });

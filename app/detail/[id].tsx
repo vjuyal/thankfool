@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   ArrowLeft,
   Clock3,
@@ -8,12 +8,13 @@ import {
   Share,
   Utensils,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Image,
   Pressable,
   ScrollView,
   StyleSheet,
+  Platform,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -21,6 +22,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AppText,
+  PageHeader,
+  Screen,
   Avatar,
   Button,
   DecorativeMap,
@@ -28,25 +31,78 @@ import {
   UrgencyBadge,
   categoryIcons,
 } from '@/src/components';
+import { useAuth } from '@/src/lib/auth';
 import { getOrCreateChat } from '@/src/lib/chat';
 import { formatDistance } from '@/src/lib/format';
-import { getNearbyPost } from '@/src/lib/nearby';
+import { RemovedPost, getNearbyPost } from '@/src/lib/nearby';
+import { requireVerification } from '@/src/lib/onboarding';
+import { removalMessage } from '@/src/lib/report-reasons';
 import { NearbyPost } from '@/src/lib/types';
 import { border, colors, layout, radius, sizes, spacing } from '@/src/theme';
 
 export default function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  const width = Platform.OS === 'web' ? Math.min(windowWidth, 430) : windowWidth;
   const [post, setPost] = useState<NearbyPost>();
   const [photoIndex, setPhotoIndex] = useState(0);
   const [comingSoon, setComingSoon] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
   const [chatError, setChatError] = useState<string>();
+  const { session, postingBlocked } = useAuth();
 
-  useEffect(() => {
-    void getNearbyPost(id).then(setPost);
-  }, [id]);
+  const [removed, setRemoved] = useState<RemovedPost>();
+  const [unavailable, setUnavailable] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setUnavailable(false);
+      setPost(undefined);
+      setRemoved(undefined);
+      void getNearbyPost(id)
+        .then((result) => {
+          if (!active) return;
+          if (!result) setUnavailable(true);
+          else if ('removed' in result) setRemoved(result);
+          else setPost(result);
+        })
+        .catch(() => {
+          if (active) setUnavailable(true);
+        });
+      return () => {
+        active = false;
+      };
+    }, [id]),
+  );
+
+  if (unavailable)
+    return (
+      <Screen>
+        <PageHeader title="Post unavailable" />
+      </Screen>
+    );
+  if (removed && session)
+    return (
+      <Screen>
+        <PageHeader title="Your post" />
+        <ScrollView contentContainerStyle={styles.readOnly}>
+          {removed.photos.map((uri) => (
+            <Image
+              key={uri}
+              source={{ uri }}
+              style={styles.removedImage}
+              resizeMode="contain"
+            />
+          ))}
+          <AppText size="heading" style={styles.removedTitle}>
+            {removed.note}
+          </AppText>
+          <AppText tone="muted">{removalMessage(removed.reason)}</AppText>
+        </ScrollView>
+      </Screen>
+    );
 
   if (!post) return <LoadingState />;
   const distance = formatDistance(post.distanceM);
@@ -58,10 +114,13 @@ export default function DetailScreen() {
       : [];
 
   const openChat = async () => {
+    if (postingBlocked) return;
+    if (!(await requireVerification(`/detail/${post.id}`))) return;
     setOpeningChat(true);
     setChatError(undefined);
     try {
       const chatId = await getOrCreateChat(post.id);
+      if (!chatId) return;
       router.push({ pathname: '/chat/[id]', params: { id: chatId } });
     } catch {
       setChatError('Could not open this chat. Try again.');
@@ -105,11 +164,26 @@ export default function DetailScreen() {
             icon={ArrowLeft}
             onPress={() => router.back()}
           />
-          <RoundControl
-            accessibilityLabel="Report post"
-            icon={Flag}
-            onPress={() => undefined}
-          />
+          {post.userId !== session?.user.id ? (
+            <RoundControl
+              accessibilityLabel="Report post"
+              icon={Flag}
+              onPress={() =>
+                router.push({
+                  pathname: '/report',
+                  params: {
+                    targetType: 'post',
+                    targetId: post.id,
+                    targetName: post.title,
+                    targetOwnerId: post.userId,
+                    ownerName: post.firstName,
+                  },
+                })
+              }
+            />
+          ) : (
+            <View />
+          )}
         </View>
         <View style={styles.counter}>
           <AppText tone="inverse">
@@ -137,7 +211,13 @@ export default function DetailScreen() {
           ) : null}
         </View>
         <View style={styles.divider} />
-        <View style={styles.poster}>
+        <Pressable
+          disabled={post.userId === session?.user.id}
+          onPress={() =>
+            router.push({ pathname: '/neighbour/[id]', params: { id: post.userId } })
+          }
+          style={({ pressed }) => [styles.poster, pressed && styles.pressed]}
+        >
           <Avatar firstName={post.firstName} verified />
           <View style={styles.posterCopy}>
             <AppText size="heading">{post.firstName}</AppText>
@@ -149,7 +229,7 @@ export default function DetailScreen() {
             <MapPin color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
             <AppText size="tiny">{distance}</AppText>
           </View>
-        </View>
+        </Pressable>
         <View style={styles.mapSection}>
           <View style={styles.mapCard}>
             <DecorativeMap />
@@ -187,6 +267,7 @@ export default function DetailScreen() {
           <Button
             icon={MessageCircle}
             label={openingChat ? 'Opening…' : `Message ${post.firstName}`}
+            disabled={postingBlocked || openingChat}
             onPress={() => void openChat()}
             style={styles.messageButton}
           />
@@ -243,6 +324,9 @@ function DetailChip({
 }
 
 const styles = StyleSheet.create({
+  readOnly: { padding: 20, gap: spacing.md },
+  removedImage: { width: '100%', aspectRatio: 1.2, borderRadius: radius.lg },
+  removedTitle: { color: colors.error, textDecorationLine: 'line-through' },
   screen: { backgroundColor: colors.surface, flex: 1 },
   hero: { height: sizes.detailHero, position: 'relative' },
   photo: { height: layout.full, width: layout.full },
@@ -271,7 +355,7 @@ const styles = StyleSheet.create({
   counter: {
     backgroundColor: colors.black,
     borderRadius: radius.pill,
-    bottom: spacing.sm,
+    bottom: Platform.OS === 'web' ? spacing.lg + spacing.sm : spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     position: 'absolute',

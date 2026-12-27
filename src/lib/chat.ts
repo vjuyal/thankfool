@@ -1,5 +1,6 @@
 import { RealtimeChannel } from '@supabase/supabase-js';
 
+import { currentSession } from './session';
 import { supabase } from './supabase';
 
 export type ChatDetails = {
@@ -77,7 +78,8 @@ function toMessage(row: ChatMessageRow): ChatMessage {
   };
 }
 
-export async function getOrCreateChat(postId: string): Promise<string> {
+export async function getOrCreateChat(postId: string) {
+  if (!(await currentSession())) return;
   const { data, error } = await supabase.rpc('get_or_create_chat', {
     post_id: postId,
   });
@@ -86,7 +88,8 @@ export async function getOrCreateChat(postId: string): Promise<string> {
   return data as string;
 }
 
-export async function getChatDetails(chatId: string): Promise<ChatDetails> {
+export async function getChatDetails(chatId: string) {
+  if (!(await currentSession())) return;
   const { data, error } = await supabase
     .rpc('get_chat_details', { chat_id: chatId })
     .single();
@@ -95,15 +98,18 @@ export async function getChatDetails(chatId: string): Promise<ChatDetails> {
 }
 
 export async function getChats(): Promise<ChatDetails[]> {
+  if (!(await currentSession())) return [];
   const { data, error } = await supabase
     .from('chats')
     .select('id')
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return Promise.all((data ?? []).map((chat) => getChatDetails(chat.id)));
+  const chats = await Promise.all((data ?? []).map((chat) => getChatDetails(chat.id)));
+  return chats.filter((chat) => chat != null);
 }
 
 export async function getMessages(chatId: string): Promise<ChatMessage[]> {
+  if (!(await currentSession())) return [];
   const { data, error } = await supabase
     .from('messages')
     .select('id, chat_id, sender_id, body, kind, created_at')
@@ -113,7 +119,8 @@ export async function getMessages(chatId: string): Promise<ChatMessage[]> {
   return ((data ?? []) as ChatMessageRow[]).map(toMessage);
 }
 
-export async function getChatPickupState(chatId: string): Promise<ChatPickupState> {
+export async function getChatPickupState(chatId: string) {
+  if (!(await currentSession())) return;
   const { data, error } = await supabase
     .rpc('get_chat_pickup_state', { chat_id: chatId })
     .single();
@@ -128,23 +135,24 @@ export async function getChatPickupState(chatId: string): Promise<ChatPickupStat
 }
 
 export async function reservePost(chatId: string): Promise<void> {
+  if (!(await currentSession())) return;
   const { error } = await supabase.rpc('reserve_post', { chat_id: chatId });
   if (error) throw error;
 }
 
 export async function confirmPickup(chatId: string): Promise<void> {
+  if (!(await currentSession())) return;
   const { error } = await supabase.rpc('confirm_pickup', { chat_id: chatId });
   if (error) throw error;
 }
 
-export async function sendMessage(chatId: string, body: string): Promise<ChatMessage> {
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError) throw authError;
-  if (!auth.user) throw new Error('Authentication required.');
+export async function sendMessage(chatId: string, body: string) {
+  const session = await currentSession();
+  if (!session) return;
 
   const { data, error } = await supabase
     .from('messages')
-    .insert({ chat_id: chatId, sender_id: auth.user.id, body })
+    .insert({ chat_id: chatId, sender_id: session.user.id, body })
     .select('id, chat_id, sender_id, body, kind, created_at')
     .single();
   if (error) throw error;
@@ -154,11 +162,10 @@ export async function sendMessage(chatId: string, body: string): Promise<ChatMes
 export async function subscribeToMessages(
   chatId: string,
   onMessage: (message: ChatMessage) => void,
-): Promise<RealtimeChannel> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw error;
-  if (!data.session) throw new Error('Authentication required.');
-  await supabase.realtime.setAuth(data.session.access_token);
+): Promise<RealtimeChannel | undefined> {
+  const session = await currentSession();
+  if (!session) return;
+  await supabase.realtime.setAuth(session.access_token);
 
   return supabase
     .channel(`chat:${chatId}:${Date.now()}`)

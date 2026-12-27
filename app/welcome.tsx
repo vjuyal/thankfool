@@ -2,13 +2,12 @@ import { router } from 'expo-router';
 import {
   BookOpen,
   Droplets,
-  Gift,
-  Search,
+  ArrowRight,
   Shirt,
   Users,
   Utensils,
 } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -18,7 +17,9 @@ import {
   Screen,
   UrgencyBadge,
 } from '@/src/components';
+import { devToolsEnabled } from '@/src/lib/dev-tools';
 import { welcomePins } from '@/src/lib/nearby';
+import { completeWelcome } from '@/src/lib/onboarding';
 import { placeholderImages } from '@/src/lib/placeholders';
 import { border, colors, layout, radius, spacing } from '@/src/theme';
 
@@ -70,7 +71,7 @@ export default function WelcomeScreen() {
         <View style={styles.copy}>
           <AppText size="hero">Be{`\n`}Thankfool.</AppText>
           <AppText size="heading" style={styles.highlight}>
-            {"It's priceless."}
+            It is priceless.
           </AppText>
           <AppText style={styles.blurb}>
             Food, water, clothes, company. Find it nearby. Give what you can.
@@ -78,17 +79,24 @@ export default function WelcomeScreen() {
         </View>
         <View style={styles.actions}>
           <Button
-            icon={Search}
-            label="Find something near me"
-            onPress={() => router.push('/phone')}
-          />
-          <Button
-            icon={Gift}
-            label="I want to give"
-            onPress={() => router.push('/phone')}
-            variant="white"
+            icon={ArrowRight}
+            label="Continue"
+            onPress={() => {
+              void completeWelcome().then(() => router.replace('/search'));
+            }}
           />
         </View>
+        {__DEV__ && devToolsEnabled ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/dev-login')}
+            style={({ pressed }) => [styles.devLink, pressed && styles.pressed]}
+          >
+            <AppText size="tiny" style={styles.devLinkText}>
+              Dev sign in
+            </AppText>
+          </Pressable>
+        ) : null}
       </View>
     </Screen>
   );
@@ -156,4 +164,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: 20,
   },
+  devLink: {
+    alignSelf: 'center',
+    marginTop: -spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  devLinkText: { color: colors.bodyMuted, textDecorationLine: 'underline' },
+  pressed: { opacity: 0.65 },
 });

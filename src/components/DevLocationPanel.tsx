@@ -10,6 +10,7 @@ import {
   setDevLocationFields,
   subscribeDevLocation,
 } from '@/src/lib/dev-location';
+import { devToolsEnabled } from '@/src/lib/dev-tools';
 import { border, colors, radius, spacing, typography } from '@/src/theme';
 
 export function DevLocationPanel({ onChange }: { onChange: () => void }) {
@@ -18,9 +19,12 @@ export function DevLocationPanel({ onChange }: { onChange: () => void }) {
     getDevLocationState,
     getDevLocationState,
   );
+  const [expanded, setExpanded] = useState(
+    () => !getDevLocationState().override,
+  );
   const [error, setError] = useState<string>();
 
-  if (!__DEV__ || process.env.EXPO_PUBLIC_DEV_LOGIN !== 'true') return null;
+  if (!devToolsEnabled) return null;
 
   const apply = (nextLat: number, nextLng: number) => {
     if (
@@ -36,20 +40,40 @@ export function DevLocationPanel({ onChange }: { onChange: () => void }) {
     }
     setError(undefined);
     setDevLocationOverride({ lat: nextLat, lng: nextLng });
+    setExpanded(false);
     onChange();
   };
 
   const applyPreset = (nextLat: number, nextLng: number) => {
     setError(undefined);
     setDevLocationOverride({ lat: nextLat, lng: nextLng });
+    setExpanded(false);
     onChange();
   };
 
   const clear = () => {
     setError(undefined);
     setDevLocationOverride(undefined);
+    setExpanded(true);
     onChange();
   };
+
+  if (!expanded && fields.override) {
+    return (
+      <Pressable
+        accessibilityLabel="Open development location controls"
+        onPress={() => setExpanded(true)}
+        style={({ pressed }) => [styles.collapsed, pressed && styles.pressed]}
+      >
+        <AppText numberOfLines={1} size="tiny" style={styles.collapsedValue}>
+          DEV LOCATION · {fields.lat}, {fields.lng}
+        </AppText>
+        <AppText size="tiny" style={styles.change}>
+          Change
+        </AppText>
+      </Pressable>
+    );
+  }
 
   return (
     <View style={styles.panel}>
@@ -106,6 +130,21 @@ export function DevLocationPanel({ onChange }: { onChange: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  collapsed: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceLow,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.md,
+    borderWidth: border.width,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginHorizontal: 20,
+    marginTop: spacing.xs,
+    minHeight: 36,
+    paddingHorizontal: spacing.sm,
+  },
+  collapsedValue: { flex: 1 },
+  change: { textDecorationLine: 'underline' },
   panel: {
     backgroundColor: colors.surfaceLow,
     borderColor: colors.outlineVariant,
@@ -113,7 +152,8 @@ const styles = StyleSheet.create({
     borderWidth: border.width,
     gap: spacing.xs,
     marginHorizontal: 20,
-    marginVertical: spacing.xs,
+    marginBottom: 0,
+    marginTop: spacing.xs,
     padding: spacing.sm,
   },
   heading: {
@@ -121,7 +161,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  link: { textDecorationLine: 'underline' },
+  // Expo's development overlay can occupy the top-right corner. Keep this
+  // dev-only control clear of it without changing production layout.
+  link: { marginRight: 48, textDecorationLine: 'underline' },
   presets: { flexDirection: 'row', gap: spacing.xs },
   preset: {
     backgroundColor: colors.softYellow,
@@ -155,4 +197,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   error: { color: colors.error },
+  pressed: { opacity: 0.65 },
 });

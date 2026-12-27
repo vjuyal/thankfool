@@ -1,3 +1,5 @@
+import { devToolsEnabled } from './dev-tools';
+
 export type DevLocation = {
   lat: number;
   lng: number;
@@ -40,16 +42,16 @@ export function getDevLocationState(): DevLocationState {
 }
 
 export function setDevLocationFields(fields: Pick<DevLocationState, 'lat' | 'lng'>) {
-  if (!__DEV__) return;
+  if (!devToolsEnabled) return;
   publish({ ...state, ...fields });
 }
 
 export function getDevLocationOverride(): DevLocation | undefined {
-  return __DEV__ ? state.override : undefined;
+  return devToolsEnabled ? state.override : undefined;
 }
 
 export function setDevLocationOverride(location: DevLocation | undefined) {
-  if (!__DEV__) return;
+  if (!devToolsEnabled) return;
   publish(
     location
       ? { lat: String(location.lat), lng: String(location.lng), override: location }

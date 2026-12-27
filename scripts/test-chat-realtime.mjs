@@ -17,6 +17,8 @@ const createTestClient = () =>
     auth: { persistSession: false },
   });
 
+if (!env.EXPO_PUBLIC_DEV_TEST_PASSWORD) throw new Error('Set EXPO_PUBLIC_DEV_TEST_PASSWORD in your local .env file.');
+
 const test1 = createTestClient();
 const test2 = createTestClient();
 for (const [client, email] of [
@@ -25,7 +27,7 @@ for (const [client, email] of [
 ]) {
   const { error } = await client.auth.signInWithPassword({
     email,
-    password: 'thankfool123',
+    password: env.EXPO_PUBLIC_DEV_TEST_PASSWORD,
   });
   if (error) throw error;
 }

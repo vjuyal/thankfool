@@ -1,0 +1,21 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/detail/:id",
+      "destination": "/detail/[id]"
+    },
+    {
+      "source": "/chat/:id",
+      "destination": "/chat/[id]"
+    },
+    {
+      "source": "/water/:id([a-fA-F0-9-]{36})",
+      "destination": "/water/[id]"
+    },
+    {
+      "source": "/neighbour/:id",
+      "destination": "/neighbour/[id]"
+    }
+  ]
+}

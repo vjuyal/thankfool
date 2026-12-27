@@ -155,6 +155,45 @@ on conflict (id) do update set
   closes_at = excluded.closes_at,
   owner_notes = excluded.owner_notes;
 
+insert into public.water_points (
+  id,
+  owner_id,
+  name,
+  kind,
+  lat,
+  lng,
+  water_types,
+  opens_at,
+  closes_at,
+  owner_notes
+)
+values (
+  '30000000-0000-0000-0000-000000000004',
+  '10000000-0000-0000-0000-000000000002',
+  'Maya''s front gate',
+  'gate',
+  37.3402,
+  -121.8838,
+  array['bottled']::text[],
+  null,
+  null,
+  array[
+    'Bottles are left beside the gate.',
+    'Please keep the path clear.',
+    'Take only what you need.'
+  ]::text[]
+)
+on conflict (id) do update set
+  owner_id = excluded.owner_id,
+  name = excluded.name,
+  kind = excluded.kind,
+  lat = excluded.lat,
+  lng = excluded.lng,
+  water_types = excluded.water_types,
+  opens_at = excluded.opens_at,
+  closes_at = excluded.closes_at,
+  owner_notes = excluded.owner_notes;
+
 -- These rows become available after the three dev auth users are created.
 insert into public.users (id, phone, first_name, verified, age_confirmed)
 select

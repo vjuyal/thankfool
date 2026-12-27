@@ -1,22 +1,31 @@
-export const categories = ['food', 'water', 'clothes', 'events', 'company'] as const;
-export type Category = (typeof categories)[number];
+import type { Category } from './categories';
+import type { WaterGateState } from './water-availability';
+
+export type { Category } from './categories';
 export type PostKind = 'give' | 'need';
 export type WaterType = 'bottled' | 'filtered' | 'tap';
 
 export type WaterPoint = {
   id: string;
+  ownerId: string;
+  ownerFirstName: string;
   name: string;
-  kind: 'place';
+  kind: 'place' | 'gate';
   lat: number;
   lng: number;
   waterTypes: WaterType[];
-  opensAt: string;
-  closesAt: string;
+  opensAt?: string;
+  closesAt?: string;
   ownerNotes: string[];
   createdAt: string;
   distanceM: number;
-  mapX: number;
-  mapY: number;
+  mapDistanceM?: number;
+  lastConfirmedAt?: string;
+  confirmationCountMonth?: number;
+  distinctConfirmers90d?: number;
+  verified: boolean;
+  viewerConfirmed: boolean;
+  availability?: WaterGateState;
 };
 
 export type NearbyPost = {
@@ -33,6 +42,7 @@ export type NearbyPost = {
   createdAt: string;
   giveCount: number;
   distanceM: number;
+  approximateMapPoint: { latitude: number; longitude: number };
   featured?: boolean;
   detail: string;
   timeLeft?: string;

@@ -8,10 +8,13 @@ import {
 import { SourceCodePro_500Medium } from '@expo-google-fonts/source-code-pro';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Platform, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LoadingState } from '@/src/components';
-import { AuthProvider } from '@/src/lib/auth';
-import { colors } from '@/src/theme';
+import { AppText, LoadingState } from '@/src/components';
+import { AuthProvider, useAuth } from '@/src/lib/auth';
+import { WaterAvailabilityProvider } from '@/src/lib/water-availability-context';
+import { colors, spacing } from '@/src/theme';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -22,17 +25,53 @@ export default function RootLayout() {
     SourceCodePro_500Medium,
   });
 
-  if (!fontsLoaded) return <LoadingState />;
+  if (Platform.OS !== 'web' && !fontsLoaded) return <LoadingState />;
 
   return (
     <AuthProvider>
-      <StatusBar hidden />
+      <WaterAvailabilityProvider>
+        <StatusBar hidden />
+        <AppStack />
+      </WaterAvailabilityProvider>
+    </AuthProvider>
+  );
+}
+
+function AppStack() {
+  const { restricted, checkFailed } = useAuth();
+  return (
+    <View style={[styles.container, Platform.OS === 'web' && styles.web]}>
+      {restricted || checkFailed ? (
+        <SafeAreaView edges={['top']} style={styles.banner}>
+          <AppText accessibilityRole="alert" size="small" style={styles.notice}>
+            {restricted
+              ? "Your account is restricted. You can't post or message right now."
+              : 'Could not check account access. Retrying…'}
+          </AppText>
+        </SafeAreaView>
+      ) : null}
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.surface },
         }}
-      />
-    </AuthProvider>
+      >
+        <Stack.Screen
+          name="sign-in"
+          options={{
+            presentation: 'transparentModal',
+            animation: 'fade',
+            contentStyle: { backgroundColor: colors.transparent },
+          }}
+        />
+      </Stack>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  web: { width: '100%', maxWidth: 430, alignSelf: 'center' },
+  banner: { backgroundColor: colors.errorContainer },
+  notice: { color: colors.black, paddingHorizontal: 20, paddingVertical: spacing.sm },
+});

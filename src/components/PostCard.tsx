@@ -3,12 +3,14 @@ import {
   CalendarDays,
   Clock3,
   Droplets,
+  Flag,
   LucideIcon,
+  Shapes,
   Shirt,
   Utensils,
   Users,
 } from 'lucide-react-native';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { GestureResponderEvent, Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
 import { Avatar } from './Avatar';
@@ -24,12 +26,26 @@ export const categoryIcons: Record<NearbyPost['category'], LucideIcon> = {
   clothes: Shirt,
   events: CalendarDays,
   company: Users,
+  other: Shapes,
 };
 
 export function PostCard({ post }: { post: NearbyPost }) {
   const Icon = categoryIcons[post.category];
   const distance = formatDistance(post.distanceM);
   const open = () => router.push({ pathname: '/detail/[id]', params: { id: post.id } });
+  const report = (event: GestureResponderEvent) => {
+    event.stopPropagation();
+    router.push({
+      pathname: '/report',
+      params: {
+        targetType: 'post',
+        targetId: post.id,
+        targetName: post.title,
+        targetOwnerId: post.userId,
+        ownerName: post.firstName,
+      },
+    });
+  };
 
   if (post.featured) {
     return (
@@ -62,6 +78,13 @@ export function PostCard({ post }: { post: NearbyPost }) {
               <AppText size="small">{post.timeLeft}</AppText>
             </View>
           ) : null}
+          <Pressable
+            accessibilityLabel={`Report ${post.title}`}
+            onPress={report}
+            style={({ pressed }) => [styles.reportFeatured, pressed && styles.pressed]}
+          >
+            <Flag color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
+          </Pressable>
         </View>
         <View style={styles.featuredCopy}>
           <View style={styles.copy}>
@@ -112,6 +135,13 @@ export function PostCard({ post }: { post: NearbyPost }) {
           </View>
         </View>
       </View>
+      <Pressable
+        accessibilityLabel={`Report ${post.title}`}
+        onPress={report}
+        style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}
+      >
+        <Flag color={colors.muted} size={sizes.iconSm} strokeWidth={border.width} />
+      </Pressable>
     </Pressable>
   );
 }
@@ -195,6 +225,25 @@ const styles = StyleSheet.create({
   distance: {
     backgroundColor: colors.softYellow,
     borderColor: colors.black,
+  },
+  reportFeatured: {
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.pill,
+    borderWidth: border.width,
+    bottom: spacing.sm,
+    height: 40,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: spacing.sm,
+    width: 40,
+  },
+  reportRow: {
+    alignItems: 'center',
+    height: 44,
+    justifyContent: 'center',
+    width: 40,
   },
   pressed: { opacity: 0.65 },
 });

@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText, LoadingState } from '@/src/components';
+import { SessionRequired } from '@/src/components/SessionRequired';
 import { useAuth } from '@/src/lib/auth';
 import {
   ChatDetails,
@@ -37,8 +38,16 @@ function appendOnce(messages: ChatMessage[], incoming: ChatMessage) {
 }
 
 export default function ChatScreen() {
+  return (
+    <SessionRequired>
+      <ChatScreenContent />
+    </SessionRequired>
+  );
+}
+
+function ChatScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { session } = useAuth();
+  const { session, postingBlocked } = useAuth();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -75,12 +84,14 @@ export default function ChatScreen() {
         if (!active) return;
         setMessages((current) => appendOnce(current, message));
         if (message.kind === 'system') {
-          void getChatPickupState(id).then((nextPickup) => {
-            if (active) setPickup(nextPickup);
-          });
+          void getChatPickupState(id).then(
+            (nextPickup) => { if (active) setPickup(nextPickup); },
+            () => { if (active) setError('Could not update this chat.'); },
+          );
         }
       })
         .then((nextChannel) => {
+          if (!nextChannel) return;
           if (active) channel = nextChannel;
           else void supabase.removeChannel(nextChannel);
         })
@@ -96,13 +107,14 @@ export default function ChatScreen() {
   );
 
   const send = async () => {
+    if (postingBlocked) return;
     const text = body.trim();
     if (!text) return;
     setBody('');
     setError(undefined);
     try {
       const message = await sendMessage(id, text);
-      setMessages((current) => appendOnce(current, message));
+      if (message) setMessages((current) => appendOnce(current, message));
     } catch {
       setBody(text);
       setError('Message did not send. Try again.');
@@ -206,6 +218,7 @@ export default function ChatScreen() {
       >
         {pickup ? (
           <PickupBar
+            blocked={postingBlocked}
             busy={actionBusy}
             onConfirm={() => void confirm()}
             onReserve={() => void reserve()}
@@ -223,6 +236,7 @@ export default function ChatScreen() {
             accessibilityLabel="Message"
             multiline
             onChangeText={setBody}
+            editable={!postingBlocked}
             placeholder="Message"
             placeholderTextColor={colors.muted}
             ref={inputRef}
@@ -231,9 +245,9 @@ export default function ChatScreen() {
           />
           <Pressable
             accessibilityLabel="Send message"
-            disabled={!body.trim()}
+            disabled={postingBlocked || !body.trim()}
             onPress={() => void send()}
-            style={({ pressed }) => [styles.send, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.send, (pressed || postingBlocked) && styles.pressed]}
           >
             <Send color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
           </Pressable>
@@ -244,12 +258,14 @@ export default function ChatScreen() {
 }
 
 function PickupBar({
+  blocked,
   busy,
   onConfirm,
   onReserve,
   onThanks,
   state,
 }: {
+  blocked: boolean;
   busy: boolean;
   onConfirm: () => void;
   onReserve: () => void;
@@ -283,11 +299,11 @@ function PickupBar({
       {action ? (
         <Pressable
           accessibilityRole="button"
-          disabled={busy}
+          disabled={blocked || busy}
           onPress={action.onPress}
           style={({ pressed }) => [
             styles.pickupAction,
-            (pressed || busy) && styles.pressed,
+            (pressed || busy || blocked) && styles.pressed,
           ]}
         >
           <AppText size="small">{busy ? 'Working…' : action.label}</AppText>

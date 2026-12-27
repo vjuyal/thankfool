@@ -1,96 +1,190 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { Droplets, Grid2X2, List, Map, MapPin, Search } from 'lucide-react-native';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { Grid2X2, MapPin, Search } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
   AppText,
   BottomBar,
   Chip,
   DevLocationPanel,
-  EmptyState,
   ErrorState,
   LoadingState,
+  LocationPermissionSheet,
+  LocationPermissionSheetMode,
   LocationOffState,
   NearbyMap,
+  NearbyMode,
+  NearbyModeSwitch,
+  NearestWaterStrip,
   OfflineState,
   PostCard,
   Screen,
-  WaterPointSheet,
   categoryIcons,
 } from '@/src/components';
-import { LocationOffError } from '@/src/lib/location';
-import { getNearbyPosts, nearbySampleCopy } from '@/src/lib/nearby';
-import { Category, NearbyPost, WaterPoint } from '@/src/lib/types';
-import { getNearbyWaterPoints } from '@/src/lib/water';
+import type { NearbyMapHandle } from '@/src/components/NearbyMapPlatform';
+import type { WaterSheetLevel } from '@/src/components/NearestWaterStrip';
+import { useAuth } from '@/src/lib/auth';
+import { nearbyCategoryFilters, NearbyCategory } from '@/src/lib/categories';
+import { getDevLocationOverride } from '@/src/lib/dev-location';
 import {
-  getWaterLayerEnabled,
-  setWaterLayerEnabled,
-  subscribeWaterLayer,
-} from '@/src/lib/water-layer';
+  clearSessionPosition,
+  CoarsePosition,
+  getForegroundLocationStatus,
+  getSessionPosition,
+  LocationOffError,
+  requestForegroundLocation,
+} from '@/src/lib/location';
+import { getNearbyPosts, nearbySampleCopy } from '@/src/lib/nearby';
+import { isMissingSession } from '@/src/lib/session';
+import { NearbyPost, WaterPoint } from '@/src/lib/types';
+import { getNearbyWaterPoints } from '@/src/lib/water';
+import { WaterGateState, formatSupabaseDiagnostic } from '@/src/lib/water-availability';
 import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
 type ForcedState = 'empty' | 'loading' | 'offline' | 'error' | 'location-off';
-const nearbyCategories = ['food', 'clothes'] as const;
-
 export default function SearchScreen() {
-  const params = useLocalSearchParams<{ state?: ForcedState; view?: 'list' | 'map' }>();
+  const { session, loading } = useAuth();
+  if (loading) return <LoadingState />;
+  return <NearbyContent key={session?.user.id ?? 'guest'} viewerId={session?.user.id} />;
+}
+
+function NearbyContent({ viewerId }: { viewerId?: string }) {
+  const params = useLocalSearchParams<{ state?: ForcedState; waterPoint?: string }>();
+  const requestedPoint = useRef(params.waterPoint);
+  const [mode, setMode] = useState<NearbyMode>('water');
   const [posts, setPosts] = useState<NearbyPost[]>([]);
   const [waterPoints, setWaterPoints] = useState<WaterPoint[]>([]);
-  const [activeWaterPoint, setActiveWaterPoint] = useState<WaterPoint>();
+  const [mapCenter, setMapCenter] = useState<CoarsePosition>();
+  const [activeWaterPointId, setActiveWaterPointId] = useState<string>();
+  const [waterSheetLevel, setWaterSheetLevel] = useState<WaterSheetLevel>('rest');
+  const [waterDeviceCentered, setWaterDeviceCentered] = useState(true);
+  const [waterAreaError, setWaterAreaError] = useState<string>();
+  const [waterMapHeight, setWaterMapHeight] = useState(0);
+  const [waterSheetMeasurement, setWaterSheetMeasurement] = useState<{
+    height: number;
+    pointId?: string;
+  }>({ height: 0 });
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [loadError, setLoadError] = useState<string>();
   const [locationOff, setLocationOff] = useState(false);
+  const [locationSheet, setLocationSheet] = useState<LocationPermissionSheetMode>();
+  const [requestingLocation, setRequestingLocation] = useState(false);
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<Category | null>(null);
-  const [view, setView] = useState<'list' | 'map'>(
-    params.view === 'map' ? 'map' : 'list',
-  );
-  const waterLayerEnabled = useSyncExternalStore(
-    subscribeWaterLayer,
-    getWaterLayerEnabled,
-    getWaterLayerEnabled,
-  );
+  const [category, setCategory] = useState<NearbyCategory | null>(null);
+  const appState = useRef(AppState.currentState);
+  const mapRef = useRef<NearbyMapHandle>(null);
+  const waterQueryCenterRef = useRef<CoarsePosition | undefined>(undefined);
+  const waterRequestRef = useRef(0);
+  const waterAbortRef = useRef<AbortController | undefined>(undefined);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    setFailed(false);
+    setLoadError(undefined);
     setLocationOff(false);
     try {
+      const nextMapCenter = await getSessionPosition();
       const [nextPosts, nextWaterPoints] = await Promise.all([
         getNearbyPosts(),
-        getNearbyWaterPoints(),
+        getNearbyWaterPoints(nextMapCenter),
       ]);
       setPosts(nextPosts);
       setWaterPoints(nextWaterPoints);
+      if (requestedPoint.current) {
+        const point = nextWaterPoints.find((item) => item.id === requestedPoint.current);
+        requestedPoint.current = undefined;
+        if (point) {
+          setActiveWaterPointId(point.id);
+          setWaterSheetLevel('tall');
+        }
+      }
+      setMapCenter(nextMapCenter);
+      waterQueryCenterRef.current = nextMapCenter;
+      setWaterDeviceCentered(true);
+      setWaterAreaError(undefined);
+      setLocationSheet(undefined);
     } catch (error) {
-      if (error instanceof LocationOffError) setLocationOff(true);
-      else setFailed(true);
+      if (error instanceof LocationOffError) {
+        setLocationOff(true);
+        setLocationSheet(
+          (await getForegroundLocationStatus()) === 'undetermined'
+            ? 'explainer'
+            : 'denied',
+        );
+      } else {
+        if (isMissingSession(error)) return;
+        const diagnostic = formatSupabaseDiagnostic(error);
+        if (__DEV__) console.error('[nearby load]', diagnostic, error);
+        setLoadError(
+          __DEV__ ? diagnostic : 'Could not load what is near you. Try again.',
+        );
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  const prepareNearby = useCallback(
+    async (refreshPosition = false) => {
+      if (getDevLocationOverride()) {
+        await load();
+        return;
+      }
+
+      try {
+        const status = await getForegroundLocationStatus();
+        if (status === 'granted') {
+          if (refreshPosition) clearSessionPosition();
+          await load();
+          return;
+        }
+
+        setLoading(false);
+        setLoadError(undefined);
+        setLocationOff(true);
+        setLocationSheet(status === 'undetermined' ? 'explainer' : 'denied');
+      } catch {
+        setLoading(false);
+        setLoadError(undefined);
+        setLocationOff(true);
+        setLocationSheet('denied');
+      }
+    },
+    [load],
+  );
 
   useEffect(() => {
-    let mounted = true;
-    void Promise.all([getNearbyPosts(), getNearbyWaterPoints()])
-      .then(([nextPosts, nextWaterPoints]) => {
-        if (!mounted) return;
-        setPosts(nextPosts);
-        setWaterPoints(nextWaterPoints);
-      })
-      .catch((error: unknown) => {
-        if (!mounted) return;
-        if (error instanceof LocationOffError) setLocationOff(true);
-        else setFailed(true);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
+    void Promise.resolve().then(() => prepareNearby());
+  }, [prepareNearby]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const returnedToForeground =
+        appState.current !== 'active' && nextState === 'active';
+      appState.current = nextState;
+      if (returnedToForeground) void prepareNearby(true);
+    });
+    return () => subscription.remove();
+  }, [prepareNearby]);
+
+  const requestLocation = async () => {
+    setRequestingLocation(true);
+    try {
+      const granted = await requestForegroundLocation();
+      if (granted) {
+        setLocationSheet(undefined);
+        await load();
+      } else {
+        setLocationOff(true);
+        setLocationSheet('denied');
+      }
+    } catch {
+      setLocationOff(true);
+      setLocationSheet('denied');
+    } finally {
+      setRequestingLocation(false);
+    }
+  };
 
   const filtered = useMemo(
     () =>
@@ -104,179 +198,278 @@ export default function SearchScreen() {
     [category, posts, search],
   );
 
+  const cancelWaterAreaRequest = useCallback(() => {
+    waterRequestRef.current += 1;
+    waterAbortRef.current?.abort();
+    waterAbortRef.current = undefined;
+  }, []);
+
+  const fetchWaterArea = useCallback(
+    async (center: CoarsePosition, deviceCentered: boolean, clearSelection = true) => {
+      cancelWaterAreaRequest();
+      const requestId = waterRequestRef.current;
+      const controller = new AbortController();
+      waterAbortRef.current = controller;
+      waterQueryCenterRef.current = center;
+      setWaterAreaError(undefined);
+      try {
+        const nextPoints = await getNearbyWaterPoints(center, controller.signal);
+        if (controller.signal.aborted || requestId !== waterRequestRef.current) return;
+        setWaterPoints(nextPoints);
+        setWaterDeviceCentered(deviceCentered);
+        if (clearSelection) setActiveWaterPointId(undefined);
+      } catch (error) {
+        if (controller.signal.aborted || requestId !== waterRequestRef.current) return;
+        if (isMissingSession(error)) return;
+        const diagnostic = formatSupabaseDiagnostic(error);
+        if (__DEV__) console.error('[water area load]', diagnostic, error);
+        setWaterSheetLevel('rest');
+        setWaterAreaError(
+          __DEV__ ? diagnostic : 'Could not load water points in this area.',
+        );
+      } finally {
+        if (requestId === waterRequestRef.current) waterAbortRef.current = undefined;
+      }
+    },
+    [cancelWaterAreaRequest],
+  );
+
+  const refreshWaterPoints = useCallback(async () => {
+    const center = waterQueryCenterRef.current ?? (await getSessionPosition());
+    await fetchWaterArea(center, waterDeviceCentered, false);
+  }, [fetchWaterArea, waterDeviceCentered]);
+
+  useEffect(() => () => cancelWaterAreaRequest(), [cancelWaterAreaRequest]);
+
+  const updateWaterAvailability = useCallback(
+    (pointId: string, availability: WaterGateState) => {
+      setWaterPoints((current) =>
+        current.map((point) =>
+          point.id === pointId ? { ...point, availability } : point,
+        ),
+      );
+    },
+    [],
+  );
+
+  const selectWaterPoint = useCallback(
+    (point: WaterPoint) => {
+      // Opening the row is synchronous state. Native map selection and camera
+      // movement remain effects and can never delay this interaction.
+      cancelWaterAreaRequest();
+      setActiveWaterPointId(point.id);
+      setWaterSheetLevel('tall');
+    },
+    [cancelWaterAreaRequest],
+  );
+
   const forced = params.state;
   const showLoading = forced === 'loading' || (!forced && loading);
   const showLocationOff =
     forced === 'location-off' || (!forced && !loading && locationOff);
-  const showResults = !forced && !loading && !failed && !locationOff;
-  const showWaterMap = waterLayerEnabled && waterPoints.length > 0;
-  const showEmpty =
-    forced === 'empty' ||
-    (showResults && filtered.length === 0 && !(view === 'map' && showWaterMap));
+  const forcedError =
+    forced === 'error'
+      ? __DEV__
+        ? formatSupabaseDiagnostic(new Error('Forced Nearby error state.'))
+        : 'Could not load what is near you. Try again.'
+      : undefined;
+  const visibleError = loadError ?? forcedError;
+  const showResults =
+    forced === 'empty' || (!forced && !loading && !visibleError && !locationOff);
+  const visiblePosts = forced === 'empty' ? [] : filtered;
+  const waterVisible = showResults && mode === 'water' && Boolean(mapCenter);
+  const activeWaterPoint = waterPoints.find((point) => point.id === activeWaterPointId);
+
+  useEffect(() => {
+    if (
+      !waterVisible ||
+      !activeWaterPoint ||
+      waterSheetMeasurement.pointId !== activeWaterPoint.id
+    ) {
+      return;
+    }
+    mapRef.current?.focusPoint(activeWaterPoint, waterSheetMeasurement.height);
+  }, [activeWaterPoint, waterSheetMeasurement, waterVisible]);
 
   return (
     <Screen>
       <View style={styles.controls}>
-        <View style={styles.header}>
-          <View style={styles.headerCopy}>
-            <View style={styles.area}>
-              <MapPin
-                color={colors.muted}
-                size={sizes.iconXs}
-                strokeWidth={border.width}
-              />
-              <AppText size="small" tone="muted">
-                {nearbySampleCopy.area}
-              </AppText>
-            </View>
-            <AppText size="display">Near you</AppText>
+        <View style={[styles.header, mode === 'water' && styles.waterHeader]}>
+          <View style={styles.area}>
+            <MapPin color={colors.muted} size={sizes.iconXs} strokeWidth={border.width} />
+            <AppText size="small" tone="muted">
+              {nearbySampleCopy.area}
+            </AppText>
           </View>
-          <View style={styles.headerActions}>
-            <Pressable
-              accessibilityLabel="Show map"
-              onPress={() => setView((current) => (current === 'map' ? 'list' : 'map'))}
-              style={[styles.mapButton, view === 'map' && styles.mapButtonActive]}
-            >
-              {view === 'map' ? (
-                <List color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
-              ) : (
-                <Map color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
-              )}
-            </Pressable>
-            {view === 'map' ? (
-              <Pressable
-                accessibilityLabel="Toggle Water layer"
-                accessibilityState={{ checked: waterLayerEnabled }}
-                onPress={() => {
-                  setActiveWaterPoint(undefined);
-                  setWaterLayerEnabled(!waterLayerEnabled);
-                }}
-                style={[
-                  styles.waterToggle,
-                  waterLayerEnabled && styles.waterToggleActive,
-                ]}
-              >
-                <Droplets
-                  color={waterLayerEnabled ? colors.waterInk : colors.black}
-                  size={sizes.iconXs}
+          <AppText size="display">Near you</AppText>
+          {mode === 'water' ? (
+            <AppText tone="muted">Free drinking water nearby.</AppText>
+          ) : null}
+          <NearbyModeSwitch
+            mode={mode}
+            onChange={(nextMode) => {
+              if (nextMode === 'gives') mapRef.current?.pause();
+              setActiveWaterPointId(undefined);
+              setWaterSheetLevel('rest');
+              setMode(nextMode);
+            }}
+          />
+          {mode === 'gives' ? (
+            <>
+              <View style={styles.searchBox}>
+                <Search
+                  color={colors.muted}
+                  size={sizes.iconMd}
                   strokeWidth={border.width}
                 />
-                <AppText size="tiny" tone={waterLayerEnabled ? 'default' : 'muted'}>
-                  Water
-                </AppText>
-              </Pressable>
-            ) : null}
-          </View>
+                <TextInput
+                  onChangeText={setSearch}
+                  placeholder={nearbySampleCopy.searchPlaceholder}
+                  placeholderTextColor={colors.muted}
+                  style={styles.searchInput}
+                  value={search}
+                />
+              </View>
+              <ScrollView
+                contentContainerStyle={styles.chips}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.chipScroll}
+              >
+                <Chip
+                  icon={Grid2X2}
+                  label="All"
+                  onPress={() => setCategory(null)}
+                  selected={category === null}
+                  strongSelected
+                />
+                {nearbyCategoryFilters.map((item) => (
+                  <Chip
+                    icon={categoryIcons[item]}
+                    key={item}
+                    label={item.charAt(0).toUpperCase() + item.slice(1)}
+                    onPress={() => setCategory(item)}
+                    selected={category === item}
+                    strongSelected
+                  />
+                ))}
+              </ScrollView>
+            </>
+          ) : null}
         </View>
-        <View style={styles.searchBox}>
-          <Search color={colors.muted} size={sizes.iconMd} strokeWidth={border.width} />
-          <TextInput
-            onChangeText={setSearch}
-            placeholder={nearbySampleCopy.searchPlaceholder}
-            placeholderTextColor={colors.muted}
-            style={styles.searchInput}
-            value={search}
-          />
-        </View>
-        <ScrollView
-          contentContainerStyle={styles.chips}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.chipScroll}
-        >
-          <Chip
-            icon={Grid2X2}
-            label="All"
-            onPress={() => setCategory(null)}
-            selected={category === null}
-            strongSelected
-          />
-          {nearbyCategories.map((item) => (
-            <Chip
-              icon={categoryIcons[item]}
-              key={item}
-              label={item.charAt(0).toUpperCase() + item.slice(1)}
-              onPress={() => setCategory(item)}
-              selected={category === item}
-              strongSelected
-            />
-          ))}
-        </ScrollView>
-        <DevLocationPanel onChange={() => void load()} />
+        <DevLocationPanel onChange={() => void prepareNearby()} />
       </View>
       <View style={styles.results}>
         {showLoading ? <LoadingState /> : null}
         {forced === 'offline' ? <OfflineState onAction={() => void load()} /> : null}
-        {forced === 'error' || (!forced && failed) ? (
-          <ErrorState onAction={() => void load()} />
+        {visibleError ? (
+          <ErrorState detail={visibleError} onAction={() => void load()} />
         ) : null}
-        {showLocationOff ? <LocationOffState onAction={() => void load()} /> : null}
-        {showEmpty ? (
-          <EmptyState onAction={() => router.replace('/post')} />
+        {showLocationOff ? (
+          <LocationOffState onAction={() => void prepareNearby()} />
         ) : null}
-        {showResults && view === 'map' && (filtered.length > 0 || showWaterMap) ? (
-          <NearbyMap
-            onOpenWaterPoint={setActiveWaterPoint}
-            posts={filtered}
-            waterLayerEnabled={waterLayerEnabled}
-            waterPoints={waterPoints}
-          />
+        {mapCenter ? (
+          <View
+            accessibilityElementsHidden={!waterVisible}
+            importantForAccessibility={waterVisible ? 'auto' : 'no-hide-descendants'}
+            pointerEvents={waterVisible ? 'auto' : 'none'}
+            onLayout={(event) => setWaterMapHeight(event.nativeEvent.layout.height)}
+            style={[styles.waterResults, !waterVisible && styles.waterResultsHidden]}
+          >
+            <NearbyMap
+              active={waterVisible}
+              center={mapCenter}
+              onMapInteraction={() => {
+                cancelWaterAreaRequest();
+                setActiveWaterPointId(undefined);
+                setWaterSheetLevel('peek');
+              }}
+              onOpenWaterPoint={selectWaterPoint}
+              onRecentre={() => {
+                setActiveWaterPointId(undefined);
+                void fetchWaterArea(mapCenter, true);
+              }}
+              onViewportSettled={(center) =>
+                void fetchWaterArea(center, centersMatch(center, mapCenter))
+              }
+              posts={[]}
+              ref={mapRef}
+              selectedWaterPointId={activeWaterPointId}
+              waterLayerEnabled
+              waterPoints={waterPoints}
+              {...(Platform.OS === 'web' ? { sheetHeight: waterSheetMeasurement.height } : {})}
+            />
+            {waterVisible ? (
+              <View style={styles.nearestWater}>
+                <NearestWaterStrip
+                  activePointId={activeWaterPointId}
+                  availableHeight={waterMapHeight}
+                  deviceCentered={waterDeviceCentered}
+                  error={waterAreaError}
+                  level={waterSheetLevel}
+                  onAvailabilityChange={updateWaterAvailability}
+                  onHeightChange={(height, pointId) =>
+                    setWaterSheetMeasurement((last) =>
+                      last.height === height && last.pointId === pointId ? last : { height, pointId },
+                    )
+                  }
+                  onRefresh={refreshWaterPoints}
+                  onLevelChange={(nextLevel) => {
+                    setWaterSheetLevel(nextLevel);
+                    if (nextLevel !== 'tall') setActiveWaterPointId(undefined);
+                  }}
+                  onSelect={selectWaterPoint}
+                  points={waterPoints}
+                  viewerId={viewerId}
+                />
+              </View>
+            ) : null}
+          </View>
         ) : null}
-        {showResults && filtered.length > 0 && view === 'list' ? (
+        {showResults && mode === 'gives' ? (
           <ScrollView
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
           >
-            {filtered.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
+            {visiblePosts.length === 0 ? (
+              <AppText tone="muted">No gives or needs nearby yet.</AppText>
+            ) : (
+              visiblePosts.map((post) => <PostCard key={post.id} post={post} />)
+            )}
           </ScrollView>
         ) : null}
       </View>
       <BottomBar active="search" />
-      <WaterPointSheet
-        onClose={() => setActiveWaterPoint(undefined)}
-        point={activeWaterPoint}
+      <LocationPermissionSheet
+        mode={locationSheet}
+        onClose={() => setLocationSheet(undefined)}
+        onContinue={() => void requestLocation()}
+        onOpenSettings={() => {
+          if (Platform.OS === 'web') void requestLocation();
+          else void Linking.openSettings();
+        }}
+        requesting={requestingLocation}
       />
     </Screen>
+  );
+}
+
+function centersMatch(first: CoarsePosition, second: CoarsePosition) {
+  return (
+    Math.abs(first.lat - second.lat) < 0.0005 && Math.abs(first.lng - second.lng) < 0.0005
   );
 }
 
 const styles = StyleSheet.create({
   controls: { backgroundColor: colors.surface, zIndex: 2 },
   header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    gap: spacing.sm,
     paddingBottom: spacing.sm,
+    paddingHorizontal: 20,
     paddingTop: 20,
   },
-  headerCopy: { flex: 1 },
-  headerActions: { alignItems: 'center', gap: spacing.xs },
+  waterHeader: { paddingBottom: 0 },
   area: { alignItems: 'center', flexDirection: 'row', gap: spacing.xxs },
-  mapButton: {
-    alignItems: 'center',
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.pill,
-    borderWidth: border.width,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
-  mapButtonActive: { backgroundColor: colors.yellow },
-  waterToggle: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderColor: colors.black,
-    borderRadius: radius.pill,
-    borderWidth: border.width,
-    flexDirection: 'row',
-    gap: spacing.xxs,
-    minHeight: 32,
-    paddingHorizontal: spacing.sm,
-  },
-  waterToggleActive: { backgroundColor: colors.waterSurface },
   searchBox: {
     alignItems: 'center',
     borderColor: colors.outlineVariant,
@@ -285,7 +478,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.xs,
     height: 48,
-    marginHorizontal: 20,
     paddingHorizontal: spacing.md,
   },
   searchInput: {
@@ -295,18 +487,33 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     height: layout.full,
   },
-  chipScroll: { flexGrow: 0, height: sizes.categoryChip, marginTop: spacing.sm },
+  chipScroll: { flexGrow: 0, height: sizes.categoryChip },
   chips: {
     alignItems: 'center',
     gap: spacing.xs,
     height: sizes.categoryChip,
-    paddingHorizontal: 20,
+    paddingRight: 24,
   },
-  results: { flex: 1 },
+  results: { flex: 1, position: 'relative' },
+  waterResults: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  waterResultsHidden: { opacity: 0 },
+  nearestWater: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    zIndex: 2,
+  },
   list: {
     gap: 14,
     padding: 20,
-    paddingBottom: sizes.bottomBarClearance,
+    paddingBottom: sizes.bottomBarClearance + spacing.lg,
     paddingTop: spacing.sm,
   },
 });

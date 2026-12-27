@@ -1,6 +1,7 @@
-import { getSessionPosition } from './location';
+import { CoarsePosition, getSessionPosition } from './location';
 import { Category, NearbyPost, PostKind } from './types';
 
+import { currentSession } from '@/src/lib/session';
 import { supabase } from '@/src/lib/supabase';
 
 export const RADIUS_KM = 3;
@@ -23,6 +24,7 @@ type NearbyPostRow = {
 function toNearbyPost(
   row: NearbyPostRow,
   index: number,
+  origin: CoarsePosition,
   photoUrls?: string[],
 ): NearbyPost {
   return {
@@ -39,11 +41,25 @@ function toNearbyPost(
     createdAt: row.created_at,
     giveCount: row.give_count,
     distanceM: row.distance_m,
+    approximateMapPoint: approximateMapPoint(row.id, row.distance_m, origin),
     featured: index === 0,
     detail: row.kind === 'give' ? 'available now' : 'requested',
     history: `Gave ${row.give_count} ${row.give_count === 1 ? 'time' : 'times'}`,
     description: row.note,
     photoCount: photoUrls?.length || (row.photo_url ? 1 : 0),
+  };
+}
+
+function approximateMapPoint(id: string, distanceM: number, origin: CoarsePosition) {
+  let hash = 0;
+  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  const bearing = (hash / 0xffffffff) * Math.PI * 2;
+  const distance = Math.max(50, distanceM);
+  return {
+    latitude: origin.lat + (Math.cos(bearing) * distance) / 111_320,
+    longitude:
+      origin.lng +
+      (Math.sin(bearing) * distance) / (111_320 * Math.cos((origin.lat * Math.PI) / 180)),
   };
 }
 
@@ -57,29 +73,58 @@ export async function getNearbyPosts(): Promise<NearbyPost[]> {
 
   if (error) throw error;
   return ((data ?? []) as NearbyPostRow[]).map((row, index) =>
-    toNearbyPost(row, index),
+    toNearbyPost(row, index, position),
   );
 }
 
-export async function getNearbyPost(id: string): Promise<NearbyPost | undefined> {
+export type RemovedPost = {
+  removed: true;
+  note: string;
+  reason: string | null;
+  photos: string[];
+};
+export async function getNearbyPost(
+  id: string,
+): Promise<NearbyPost | RemovedPost | undefined> {
+  const session = await currentSession();
+  // Owner RLS keeps removed rows available. Reading this before asking for
+  // location also lets the owner open the notice with location turned off.
+  const photosResult = session
+    ? await supabase
+        .from('posts')
+        .select('user_id, note, photo_url, photo_urls, removed_at, removal_reason')
+        .eq('id', id)
+        .maybeSingle()
+    : { data: null, error: null };
+  if (photosResult.error) throw photosResult.error;
+  if (
+    photosResult.data?.removed_at &&
+    photosResult.data.user_id === session?.user.id
+  ) {
+    return {
+      removed: true as const,
+      note: photosResult.data.note as string,
+      reason: photosResult.data.removal_reason as string | null,
+      photos: (photosResult.data.photo_urls?.length
+        ? photosResult.data.photo_urls
+        : [photosResult.data.photo_url].filter(Boolean)) as string[],
+    };
+  }
   const position = await getSessionPosition();
-  const [postResult, photosResult] = await Promise.all([
-    supabase
-      .rpc('get_nearby_post', {
-        post_id: id,
-        lat: position.lat,
-        lng: position.lng,
-      })
-      .maybeSingle(),
-    supabase.from('posts').select('photo_urls').eq('id', id).maybeSingle(),
-  ]);
+  const postResult = await supabase
+    .rpc('get_nearby_post', {
+      post_id: id,
+      lat: position.lat,
+      lng: position.lng,
+    })
+    .maybeSingle();
 
   if (postResult.error) throw postResult.error;
-  if (photosResult.error) throw photosResult.error;
   return postResult.data
     ? toNearbyPost(
         postResult.data as NearbyPostRow,
         0,
+        position,
         (photosResult.data?.photo_urls as string[] | undefined) ?? undefined,
       )
     : undefined;
@@ -87,7 +132,7 @@ export async function getNearbyPost(id: string): Promise<NearbyPost | undefined>
 
 export const nearbySampleCopy = {
   area: `Maple Block, within ${RADIUS_KM} km`,
-  searchPlaceholder: 'Search food, water, meetups',
+  searchPlaceholder: 'Search food, clothes, meetups',
 } as const;
 
 export const welcomePins = [

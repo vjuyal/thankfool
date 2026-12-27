@@ -1,281 +1,437 @@
-import { router } from 'expo-router';
-import {
-  CalendarDays,
-  Droplets,
-  LucideIcon,
-  MapPin,
-  Shirt,
-  Utensils,
-  Users,
-} from 'lucide-react-native';
-import { Fragment, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import { AppleMaps, CameraMoveEvent } from 'expo-maps';
+import { LocateFixed } from 'lucide-react-native';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
-import { PinChip } from './PinChip';
 
-import { formatDistance } from '@/src/lib/format';
+import { CoarsePosition } from '@/src/lib/location';
 import { NearbyPost, WaterPoint } from '@/src/lib/types';
-import { formatWaterHours } from '@/src/lib/water';
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
-const pinLayouts = [
-  { left: 20, top: 48 },
-  { right: 20, top: 56 },
-  { right: 24, top: 144 },
-  { left: 24, top: 240 },
-] as const;
+const waterMarkerPrefix = 'water:';
+const mapZoom = 15;
+const selectedPinHalfHeight = 18;
+const selectedPinTopInset = 24;
 
-const icons: Record<NearbyPost['category'], LucideIcon> = {
-  food: Utensils,
-  water: Droplets,
-  clothes: Shirt,
-  events: CalendarDays,
-  company: Users,
+type PendingFocus = {
+  bottomOcclusion: number;
+  point: WaterPoint;
 };
 
-function mapLabel(post: NearbyPost) {
-  if (post.category === 'food') return post.title.split(',')[0];
-  if (post.category === 'water') return 'Water';
-  if (post.category === 'clothes') return 'Warm jacket';
-  return post.title;
-}
+type FocusDiagnostic = PendingFocus & {
+  cameraTarget: { latitude: number; longitude: number };
+  desiredPinCenterY: number;
+  sheetTop: number;
+};
 
-export function NearbyMap({
-  onOpenWaterPoint,
-  posts,
-  waterLayerEnabled = false,
-  waterPoints = [],
-}: {
+export type NearbyMapHandle = {
+  focusPoint: (point: WaterPoint, bottomOcclusion: number) => void;
+  pause: () => void;
+  recenter: () => void;
+};
+
+type NearbyMapProps = {
+  active: boolean;
+  center: CoarsePosition;
+  onMapInteraction?: () => void;
   onOpenWaterPoint?: (point: WaterPoint) => void;
+  onRecentre?: () => void;
+  onViewportSettled?: (center: CoarsePosition) => void;
   posts: NearbyPost[];
+  selectedWaterPointId?: string;
   waterLayerEnabled?: boolean;
   waterPoints?: WaterPoint[];
-}) {
-  const selected = posts[0];
-  const selectedDistance = selected ? formatDistance(selected.distanceM) : undefined;
-  const [selectedWaterPointId, setSelectedWaterPointId] = useState<string>();
+};
+
+export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function NearbyMap(
+  {
+    active,
+    center,
+    onMapInteraction,
+    onOpenWaterPoint,
+    onRecentre,
+    onViewportSettled,
+    posts,
+    selectedWaterPointId,
+    waterLayerEnabled = false,
+    waterPoints = [],
+  },
+  ref,
+) {
+  const mapRef = useRef<AppleMaps.MapView>(null);
+  const mountedRef = useRef(false);
+  const readyRef = useRef(false);
+  const activeRef = useRef(active);
+  const lifecycleRef = useRef(0);
+  const mapHeightRef = useRef(0);
+  const latitudeDeltaRef = useRef(0);
+  const pendingFocusRef = useRef<PendingFocus | undefined>(undefined);
+  const pendingSelectionRef = useRef<string | undefined>(selectedWaterPointId);
+  const focusDiagnosticRef = useRef<FocusDiagnostic | undefined>(undefined);
+  const cameraDiagnosticTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const viewportTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const programmaticCameraUntilRef = useRef(0);
+
+  const ignoreNativeFailure = useCallback((label: string, error: unknown) => {
+    if (__DEV__) console.info(`[nearby map] ignored stale ${label}`, error);
+  }, []);
+
+  const runNative = useCallback(
+    (label: string, call: (map: AppleMaps.MapView) => void | Promise<void>): boolean => {
+      const map = mapRef.current;
+      if (!mountedRef.current || !readyRef.current || !activeRef.current || !map) {
+        return false;
+      }
+
+      const lifecycle = lifecycleRef.current;
+      try {
+        const result = call(map);
+        void Promise.resolve(result).catch((error: unknown) => {
+          if (lifecycle !== lifecycleRef.current) return;
+          ignoreNativeFailure(label, error);
+        });
+        return true;
+      } catch (error) {
+        ignoreNativeFailure(label, error);
+        return false;
+      }
+    },
+    [ignoreNativeFailure],
+  );
+
+  const selectMarker = useCallback(
+    (pointId?: string) =>
+      runNative('marker selection', (map) => {
+        const result = map.selectMarker(
+          pointId ? `${waterMarkerPrefix}${pointId}` : undefined,
+          { moveCamera: false, zoom: 15 },
+        );
+        return result as unknown as void | Promise<void>;
+      }),
+    [runNative],
+  );
+
+  const focusPoint = useCallback(
+    (point: WaterPoint, bottomOcclusion: number) => {
+      pendingFocusRef.current = { bottomOcclusion, point };
+      pendingSelectionRef.current = point.id;
+      const mapHeight = mapHeightRef.current;
+      const sheetTop = mapHeight - bottomOcclusion;
+      const desiredPinCenterY = Math.max(
+        selectedPinTopInset + selectedPinHalfHeight,
+        sheetTop - selectedPinTopInset - selectedPinHalfHeight,
+      );
+      const latitudeDelta = latitudeDeltaRef.current;
+      const cameraLatitude =
+        point.lat + ((desiredPinCenterY - mapHeight / 2) * latitudeDelta) / mapHeight;
+      focusDiagnosticRef.current = {
+        bottomOcclusion,
+        cameraTarget: { latitude: cameraLatitude, longitude: point.lng },
+        desiredPinCenterY,
+        point,
+        sheetTop,
+      };
+      const cameraStarted =
+        mapHeight > 0 &&
+        latitudeDelta > 0 &&
+        runNative('camera move', (map) => {
+          if (viewportTimerRef.current) {
+            clearTimeout(viewportTimerRef.current);
+            viewportTimerRef.current = undefined;
+          }
+          programmaticCameraUntilRef.current = Date.now() + 750;
+          return map.setCameraPosition({
+            coordinates: {
+              latitude: cameraLatitude,
+              longitude: point.lng,
+            },
+            zoom: mapZoom,
+          });
+        });
+      const selectionStarted = selectMarker(point.id);
+      if (cameraStarted && selectionStarted) {
+        pendingFocusRef.current = undefined;
+        pendingSelectionRef.current = undefined;
+      }
+    },
+    [runNative, selectMarker],
+  );
+
+  const recenter = useCallback(() => {
+    pendingFocusRef.current = undefined;
+    pendingSelectionRef.current = undefined;
+    if (viewportTimerRef.current) {
+      clearTimeout(viewportTimerRef.current);
+      viewportTimerRef.current = undefined;
+    }
+    const cameraStarted = runNative('recentre camera', (map) => {
+      programmaticCameraUntilRef.current = Date.now() + 750;
+      return map.setCameraPosition({
+        coordinates: { latitude: center.lat, longitude: center.lng },
+        zoom: 15,
+      });
+    });
+    if (cameraStarted) {
+      selectMarker();
+      onRecentre?.();
+    }
+  }, [center.lat, center.lng, onRecentre, runNative, selectMarker]);
+
+  const pause = useCallback(() => {
+    activeRef.current = false;
+    pendingFocusRef.current = undefined;
+    pendingSelectionRef.current = undefined;
+    lifecycleRef.current += 1;
+    if (cameraDiagnosticTimerRef.current) {
+      clearTimeout(cameraDiagnosticTimerRef.current);
+      cameraDiagnosticTimerRef.current = undefined;
+    }
+    if (viewportTimerRef.current) {
+      clearTimeout(viewportTimerRef.current);
+      viewportTimerRef.current = undefined;
+    }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      readyRef.current = false;
+      activeRef.current = false;
+      pendingFocusRef.current = undefined;
+      pendingSelectionRef.current = undefined;
+      mapRef.current = null;
+      lifecycleRef.current += 1;
+      if (cameraDiagnosticTimerRef.current) {
+        clearTimeout(cameraDiagnosticTimerRef.current);
+        cameraDiagnosticTimerRef.current = undefined;
+      }
+      if (viewportTimerRef.current) {
+        clearTimeout(viewportTimerRef.current);
+        viewportTimerRef.current = undefined;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    activeRef.current = active;
+    if (!active) {
+      pendingFocusRef.current = undefined;
+      pendingSelectionRef.current = undefined;
+      lifecycleRef.current += 1;
+    }
+  }, [active]);
+
+  useImperativeHandle(ref, () => ({ focusPoint, pause, recenter }), [
+    focusPoint,
+    pause,
+    recenter,
+  ]);
+
+  useEffect(() => {
+    pendingSelectionRef.current = selectedWaterPointId;
+    if (!active) return;
+    if (selectMarker(selectedWaterPointId)) {
+      pendingSelectionRef.current = undefined;
+    }
+  }, [active, selectMarker, selectedWaterPointId]);
+
+  const handleCameraMove = useCallback(
+    (event: CameraMoveEvent) => {
+      if (!mountedRef.current || !activeRef.current) return;
+      const wasReady = readyRef.current;
+      latitudeDeltaRef.current = event.latitudeDelta;
+      readyRef.current = true;
+      const programmatic = Date.now() < programmaticCameraUntilRef.current;
+      if (wasReady && !programmatic) {
+        onMapInteraction?.();
+        if (viewportTimerRef.current) clearTimeout(viewportTimerRef.current);
+        const lifecycle = lifecycleRef.current;
+        viewportTimerRef.current = setTimeout(() => {
+          if (!mountedRef.current || lifecycle !== lifecycleRef.current) return;
+          const latitude = event.coordinates.latitude;
+          const longitude = event.coordinates.longitude;
+          if (typeof latitude === 'number' && typeof longitude === 'number') {
+            onViewportSettled?.({ lat: latitude, lng: longitude });
+          }
+          viewportTimerRef.current = undefined;
+        }, 500);
+      }
+      const pendingFocus = pendingFocusRef.current;
+      if (pendingFocus) {
+        focusPoint(pendingFocus.point, pendingFocus.bottomOcclusion);
+      } else if (pendingSelectionRef.current !== undefined) {
+        if (selectMarker(pendingSelectionRef.current)) {
+          pendingSelectionRef.current = undefined;
+        }
+      }
+
+      const diagnostic = focusDiagnosticRef.current;
+      const cameraLatitude = event.coordinates.latitude;
+      if (
+        !__DEV__ ||
+        !diagnostic ||
+        typeof cameraLatitude !== 'number' ||
+        event.latitudeDelta <= 0
+      ) {
+        return;
+      }
+      if (cameraDiagnosticTimerRef.current) {
+        clearTimeout(cameraDiagnosticTimerRef.current);
+      }
+      const lifecycle = lifecycleRef.current;
+      cameraDiagnosticTimerRef.current = setTimeout(() => {
+        if (!mountedRef.current || lifecycle !== lifecycleRef.current) return;
+        const mapHeight = mapHeightRef.current;
+        const projectedPinCenterY =
+          mapHeight / 2 -
+          ((diagnostic.point.lat - cameraLatitude) / event.latitudeDelta) * mapHeight;
+        const visibleBottom = mapHeight - diagnostic.bottomOcclusion;
+        const insideVisibleArea =
+          projectedPinCenterY - selectedPinHalfHeight >= 0 &&
+          projectedPinCenterY + selectedPinHalfHeight <= visibleBottom;
+        console.info(
+          '[water map camera]',
+          JSON.stringify({
+            cameraTarget: diagnostic.cameraTarget,
+            cameraActual: {
+              latitude: cameraLatitude,
+              longitude: event.coordinates.longitude,
+              latitudeDelta: event.latitudeDelta,
+            },
+            pinCoordinates: {
+              latitude: diagnostic.point.lat,
+              longitude: diagnostic.point.lng,
+            },
+            mapHeight,
+            sheetHeight: diagnostic.bottomOcclusion,
+            visibleMapBottom: visibleBottom,
+            desiredPinCenterY: diagnostic.desiredPinCenterY,
+            projectedPinCenterY,
+            insideVisibleArea,
+            topClamped:
+              diagnostic.desiredPinCenterY ===
+              selectedPinTopInset + selectedPinHalfHeight,
+          }),
+        );
+        focusDiagnosticRef.current = undefined;
+        cameraDiagnosticTimerRef.current = undefined;
+      }, 200);
+    },
+    [focusPoint, onMapInteraction, onViewportSettled, selectMarker],
+  );
+
+  const setMapRef = useCallback((map: AppleMaps.MapView | null) => {
+    mapRef.current = map;
+    readyRef.current = false;
+    lifecycleRef.current += 1;
+  }, []);
+
+  if (Platform.OS !== 'ios') {
+    return (
+      <View style={[styles.frame, styles.unsupported]}>
+        <AppText tone="muted">The live map is available in the iOS app.</AppText>
+      </View>
+    );
+  }
+
+  const waterMarkers: AppleMaps.Marker[] = waterLayerEnabled
+    ? waterPoints.map((point) => ({
+        coordinates: { latitude: point.lat, longitude: point.lng },
+        id: `${waterMarkerPrefix}${point.id}`,
+        systemImage: point.viewerConfirmed ? 'checkmark' : 'drop.fill',
+        tintColor: colors.waterMarkerTint,
+      }))
+    : [];
+  const giveMarkers: AppleMaps.Marker[] = posts.map((post) => ({
+    coordinates: post.approximateMapPoint,
+    id: post.id,
+    monogram: post.kind === 'give' ? 'G' : 'N',
+    tintColor: colors.yellow,
+    title: post.title,
+  }));
 
   return (
-    <View style={styles.map}>
-      <Svg
-        height="100%"
-        preserveAspectRatio="none"
-        style={StyleSheet.absoluteFill}
-        viewBox="0 0 390 540"
-        width="100%"
-      >
-        <Rect fill="#F4EFE4" height="540" width="390" />
-        <Path d="M 190 0 C 225 55, 300 45, 390 88 L 390 0 Z" fill="#E4EEDB" />
-        <Path
-          d="M 0 265 Q 145 230 255 275 T 390 250 L 390 315 Q 250 345 130 305 T 0 330 Z"
-          fill="#DFECF0"
-        />
-        <Rect fill="#E4EEDB" height="58" rx="12" width="76" x="26" y="110" />
-        <Line stroke="#FFFDF9" strokeWidth="12" x1="92" x2="116" y1="0" y2="540" />
-        <Line stroke="#FFFDF9" strokeWidth="10" x1="274" x2="258" y1="0" y2="540" />
-        <Line stroke="#FFE794" strokeWidth="8" x1="0" x2="390" y1="98" y2="82" />
-        <Line stroke="#FFFDF9" strokeWidth="12" x1="0" x2="390" y1="205" y2="225" />
-        <Line stroke="#FFE794" strokeWidth="4" x1="104" x2="128" y1="0" y2="540" />
-        <Circle
-          cx="185"
-          cy="185"
-          fill="none"
-          r="118"
-          stroke={colors.outline}
-          strokeDasharray="5 5"
-          strokeWidth="1.5"
-        />
-      </Svg>
-      <View style={styles.youHalo}>
-        <View style={styles.youDot} />
-      </View>
-      {waterLayerEnabled
-        ? waterPoints.map((point) => {
-            const selectedWaterPoint = point.id === selectedWaterPointId;
-            return (
-              <Fragment key={point.id}>
-                <Pressable
-                  accessibilityLabel={`Select ${point.name}`}
-                  onPress={() => setSelectedWaterPointId(point.id)}
-                  style={[
-                    styles.waterPin,
-                    { left: point.mapX - 15, top: point.mapY - 15 },
-                  ]}
-                >
-                  <Droplets
-                    color={colors.black}
-                    size={sizes.iconSm}
-                    strokeWidth={border.width}
-                  />
-                </Pressable>
-                {selectedWaterPoint ? (
-                  <Pressable
-                    accessibilityLabel={`Open ${point.name}`}
-                    onPress={() => onOpenWaterPoint?.(point)}
-                    style={[
-                      styles.waterLabel,
-                      {
-                        left: Math.max(12, Math.min(168, point.mapX - 105)),
-                        top: Math.max(8, point.mapY - 82),
-                      },
-                    ]}
-                  >
-                    <View style={styles.waterTile}>
-                      <Droplets
-                        color={colors.waterInk}
-                        size={sizes.iconSm}
-                        strokeWidth={border.width}
-                      />
-                    </View>
-                    <View style={styles.waterLabelCopy}>
-                      <AppText numberOfLines={1} size="small">{point.name}</AppText>
-                      <AppText numberOfLines={1} size="tiny" tone="muted">
-                        {formatWaterHours(point)}
-                      </AppText>
-                    </View>
-                  </Pressable>
-                ) : null}
-              </Fragment>
-            );
-          })
-        : null}
-      {posts.slice(0, 4).map((post, index) => {
-        const Icon = icons[post.category];
-        const distance = formatDistance(post.distanceM);
-        return (
-          <PinChip
-            detail={distance}
-            featured={index === 0}
-            icon={Icon}
-            image={post.photoUrl ? { uri: post.photoUrl } : undefined}
-            key={post.id}
-            label={mapLabel(post)}
-            style={pinLayouts[index]}
-          />
-        );
-      })}
-      {selected ? (
-        <Pressable
-          onPress={() =>
-            router.push({ pathname: '/detail/[id]', params: { id: selected.id } })
+    <View
+      onLayout={(event) => {
+        mapHeightRef.current = event.nativeEvent.layout.height;
+        const pendingFocus = pendingFocusRef.current;
+        if (pendingFocus && readyRef.current && activeRef.current) {
+          focusPoint(pendingFocus.point, pendingFocus.bottomOcclusion);
+        }
+      }}
+      style={styles.frame}
+    >
+      <AppleMaps.View
+        cameraPosition={{
+          coordinates: { latitude: center.lat, longitude: center.lng },
+          zoom: mapZoom,
+        }}
+        markers={[...waterMarkers, ...giveMarkers]}
+        onCameraMove={handleCameraMove}
+        onMapClick={() => onMapInteraction?.()}
+        onMarkerClick={(marker) => {
+          if (!activeRef.current || !marker.id?.startsWith(waterMarkerPrefix)) {
+            return;
           }
-          style={styles.peek}
-        >
-          {selected.photoUrl ? (
-            <Image source={{ uri: selected.photoUrl }} style={styles.peekImage} />
-          ) : (
-            <View style={[styles.peekImage, styles.peekFallback]}>
-              {(() => {
-                const SelectedIcon = icons[selected.category];
-                return (
-                  <SelectedIcon
-                    color={colors.black}
-                    size={sizes.iconLg}
-                    strokeWidth={border.width}
-                  />
-                );
-              })()}
-            </View>
-          )}
-          <View style={styles.peekCopy}>
-            <AppText numberOfLines={1} size="input">
-              {selected.title}
-            </AppText>
-            <AppText numberOfLines={1}>
-              {selected.firstName}
-              {` · ${selectedDistance}`} · {selected.detail}
-            </AppText>
-          </View>
-          <MapPin color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
-        </Pressable>
-      ) : null}
+          const point = waterPoints.find(
+            (candidate) => `${waterMarkerPrefix}${candidate.id}` === marker.id,
+          );
+          if (point) onOpenWaterPoint?.(point);
+        }}
+        properties={{
+          elevation: AppleMaps.MapStyleElevation.FLAT,
+          emphasis: 'MUTED' as AppleMaps.MapProperties['emphasis'],
+          isMyLocationEnabled: true,
+          isTrafficEnabled: false,
+          mapType: AppleMaps.MapType.STANDARD,
+          pointsOfInterest: { including: [] },
+          selectionEnabled: true,
+        }}
+        ref={setMapRef}
+        style={styles.map}
+        uiSettings={{
+          compassEnabled: false,
+          myLocationButtonEnabled: false,
+          scaleBarEnabled: false,
+          togglePitchEnabled: false,
+        }}
+      />
+      <Pressable
+        accessibilityLabel="Recentre map on my location"
+        accessibilityRole="button"
+        onPress={recenter}
+        style={({ pressed }) => [styles.recentre, pressed && styles.pressed]}
+      >
+        <LocateFixed
+          color={colors.black}
+          size={sizes.iconSm}
+          strokeWidth={border.strong}
+        />
+      </Pressable>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  map: { flex: 1, minHeight: 520, overflow: 'hidden', position: 'relative' },
-  youHalo: {
-    alignItems: 'center',
-    backgroundColor: colors.softYellow,
-    borderRadius: radius.pill,
-    height: 36,
-    justifyContent: 'center',
-    left: 176,
-    opacity: 0.75,
-    position: 'absolute',
-    top: 176,
-    width: 36,
-  },
-  youDot: {
-    backgroundColor: colors.black,
-    borderRadius: radius.pill,
-    height: 18,
-    width: 18,
-  },
-  waterPin: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderColor: colors.black,
-    borderRadius: radius.pill,
-    borderWidth: border.width,
-    height: 30,
-    justifyContent: 'center',
-    position: 'absolute',
-    width: 30,
-    zIndex: 0,
-  },
-  waterLabel: {
+  frame: { flex: 1, overflow: 'hidden' },
+  map: { flex: 1 },
+  recentre: {
     alignItems: 'center',
     backgroundColor: colors.white,
     borderColor: colors.outlineVariant,
-    borderRadius: radius.lg,
+    borderRadius: radius.pill,
     borderWidth: border.width,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    maxWidth: 210,
-    minHeight: 52,
-    padding: spacing.xs,
-    position: 'absolute',
-    width: 210,
-    zIndex: 2,
-  },
-  waterTile: {
-    alignItems: 'center',
-    backgroundColor: colors.waterSurface,
-    borderRadius: radius.md,
-    height: 36,
+    height: 40,
     justifyContent: 'center',
-    width: 36,
-  },
-  waterLabelCopy: { flex: 1 },
-  peek: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.lg,
-    borderWidth: border.width,
-    bottom: sizes.bottomBarClearance,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    left: 20,
-    padding: spacing.sm,
     position: 'absolute',
-    right: 20,
+    right: spacing.md,
+    top: spacing.md,
+    width: 40,
   },
-  peekImage: {
-    borderColor: colors.outlineVariant,
-    borderRadius: radius.md,
-    borderWidth: border.width,
-    height: 60,
-    width: 60,
-  },
-  peekFallback: {
-    alignItems: 'center',
-    backgroundColor: colors.softYellow,
-    justifyContent: 'center',
-  },
-  peekCopy: { flex: 1 },
+  unsupported: { alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.65 },
 });

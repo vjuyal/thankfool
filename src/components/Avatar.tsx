@@ -1,19 +1,28 @@
 import { Check } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
 
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
-type AvatarProps = { firstName?: string; verified?: boolean; size?: 'small' | 'medium' };
+type AvatarProps = {
+  firstName?: string;
+  photoUrl?: string;
+  verified?: boolean;
+  size?: 'small' | 'medium' | 'large' | number;
+};
 
-export function Avatar({ firstName = 'You', verified, size = 'medium' }: AvatarProps) {
-  const dimension = size === 'small' ? sizes.avatarSm : sizes.avatarMd;
+export function Avatar({ firstName = 'You', photoUrl, verified, size = 'medium' }: AvatarProps) {
+  const dimension = typeof size === 'number' ? size : size === 'small' ? sizes.avatarSm : size === 'large' ? 88 : sizes.avatarMd;
   return (
     <View style={[styles.avatar, { height: dimension, width: dimension }]}>
-      <AppText size={size === 'small' ? 'small' : 'heading'}>
-        {firstName.charAt(0)}
-      </AppText>
+      {photoUrl ? (
+        <Image source={{ uri: photoUrl }} style={styles.photo} />
+      ) : (
+        <AppText size={size === 'small' ? 'small' : size === 'large' ? 'title' : 'heading'}>
+          {firstName.charAt(0)}
+        </AppText>
+      )}
       {verified ? (
         <View accessibilityLabel="Tick badge" style={styles.badge}>
           <Check color={colors.white} size={10} strokeWidth={border.strong} />
@@ -31,7 +40,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: border.strong,
     justifyContent: 'center',
+    overflow: 'visible',
   },
+  photo: { borderRadius: radius.pill, height: '100%', width: '100%' },
   badge: {
     alignItems: 'center',
     backgroundColor: colors.verified,

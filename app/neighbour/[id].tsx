@@ -1,0 +1,116 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { Ban, Flag, MessageCircle, Shapes } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { AppText, Avatar, Button, LoadingState, PageHeader, Screen, categoryIcons } from '@/src/components';
+import { SessionRequired } from '@/src/components/SessionRequired';
+import { useAuth } from '@/src/lib/auth';
+import { getOrCreateChat } from '@/src/lib/chat';
+import { MyPost } from '@/src/lib/posts';
+import { UserProfile, getUserPosts, getUserProfile } from '@/src/lib/safety';
+import { formatSupabaseDiagnostic } from '@/src/lib/water-availability';
+import { border, colors, radius, sizes, spacing } from '@/src/theme';
+
+export default function NeighbourProfileScreen() {
+  return (
+    <SessionRequired>
+      <NeighbourProfileScreenContent />
+    </SessionRequired>
+  );
+}
+
+function NeighbourProfileScreenContent() {
+  const { postingBlocked } = useAuth();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [profile, setProfile] = useState<UserProfile>();
+  const [posts, setPosts] = useState<MyPost[]>([]);
+  const [error, setError] = useState<string>();
+  const [opening, setOpening] = useState(false);
+
+  useEffect(() => {
+    void Promise.all([getUserProfile(id), getUserPosts(id)])
+      .then(([nextProfile, nextPosts]) => {
+        setProfile(nextProfile);
+        setPosts(nextPosts);
+      })
+      .catch((nextError) =>
+        setError(__DEV__ ? formatSupabaseDiagnostic(nextError) : 'Could not load this profile.'),
+      );
+  }, [id]);
+
+  if (!profile && !error) return <LoadingState />;
+  if (!profile) {
+    return <Screen><PageHeader title="Profile" /><AppText style={styles.error}>{error ?? 'Profile unavailable.'}</AppText></Screen>;
+  }
+
+  const message = async () => {
+    if (postingBlocked) return;
+    const post = posts.find((item) => item.kind === 'give' && item.status === 'open') ?? posts[0];
+    if (!post) return;
+    setOpening(true);
+    try {
+      const chatId = await getOrCreateChat(post.id);
+      if (!chatId) return;
+      router.push({ pathname: '/chat/[id]', params: { id: chatId } });
+    } catch (nextError) {
+      setError(__DEV__ ? formatSupabaseDiagnostic(nextError) : 'Could not open this chat.');
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <PageHeader title="Profile" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.identity}>
+          <Avatar firstName={profile.firstName} photoUrl={profile.photoUrl} size="large" verified={profile.verified} />
+          <AppText size="title">{profile.firstName}</AppText>
+          <AppText tone="muted">{profile.giveCount} {profile.giveCount === 1 ? 'give' : 'gives'}</AppText>
+        </View>
+        <View style={styles.section}>
+          <AppText size="heading">Active posts</AppText>
+          {posts.length === 0 ? <AppText tone="muted">No active posts.</AppText> : posts.map((post) => <NeighbourPost key={post.id} post={post} />)}
+        </View>
+        <View style={styles.actions}>
+          {posts.length > 0 ? <Button disabled={postingBlocked || opening} icon={MessageCircle} label={opening ? 'Opening…' : 'Message'} onPress={() => void message()} /> : null}
+          <Button
+            icon={Flag}
+            label="Report"
+            onPress={() => router.push({ pathname: '/report', params: { targetType: 'user', targetId: profile.id, targetName: profile.firstName, targetOwnerId: profile.id, ownerName: profile.firstName } })}
+            variant="white"
+          />
+          <Button icon={Ban} label={'Block ' + profile.firstName} onPress={() => router.push({ pathname: '/block', params: { userId: profile.id, name: profile.firstName } })} variant="white" />
+        </View>
+        {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+function NeighbourPost({ post }: { post: MyPost }) {
+  const Icon = categoryIcons[post.category] ?? Shapes;
+  return (
+    <Pressable onPress={() => router.push({ pathname: '/detail/[id]', params: { id: post.id } })} style={styles.post}>
+      <View style={styles.postImage}>
+        {post.photoUrl ? <Image source={{ uri: post.photoUrl }} style={StyleSheet.absoluteFill} /> : <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />}
+      </View>
+      <View style={styles.grow}>
+        <AppText size="input" numberOfLines={2}>{post.note}</AppText>
+        <AppText size="small" tone="muted">{post.kind === 'give' ? 'Gives' : 'Needs'} · {post.status.replace('_', ' ')}</AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: spacing.lg, padding: 20 },
+  identity: { alignItems: 'center', gap: spacing.xs },
+  section: { gap: spacing.sm },
+  post: { alignItems: 'center', borderBottomColor: colors.outlineVariant, borderBottomWidth: border.width, flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm },
+  postImage: { alignItems: 'center', backgroundColor: colors.softYellow, borderRadius: radius.md, height: 64, justifyContent: 'center', overflow: 'hidden', width: 64 },
+  grow: { flex: 1 },
+  actions: { gap: spacing.sm },
+  error: { color: colors.error, margin: 20 },
+});

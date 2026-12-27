@@ -1,4 +1,5 @@
 import { LucideIcon } from 'lucide-react-native';
+import { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
@@ -9,15 +10,16 @@ import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
 export function ComingSoon({
   active,
+  children,
   icon: Icon,
   title,
   detail,
-}: {
+}: PropsWithChildren<{
   active: 'posts' | 'chat' | 'profile';
   icon: LucideIcon;
   title: string;
   detail: string;
-}) {
+}>) {
   return (
     <Screen>
       <View style={styles.header}>
@@ -36,6 +38,7 @@ export function ComingSoon({
         <AppText size="small" style={styles.detail} tone="muted">
           {detail}
         </AppText>
+        {children}
       </View>
       <BottomBar active={active} />
     </Screen>

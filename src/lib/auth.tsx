@@ -8,11 +8,17 @@ import {
   useState,
 } from 'react';
 
+import { removeVerifiedSelfie } from './onboarding';
+import { useAccountRestriction } from './restrictions';
+import { currentSession, isMissingSession } from './session';
 import { supabase } from './supabase';
 
 type AuthValue = {
   session: Session | null;
   loading: boolean;
+  restricted: boolean;
+  checkFailed: boolean;
+  postingBlocked: boolean;
   signOut: () => Promise<void>;
 };
 
@@ -24,17 +30,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let mounted = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (mounted) {
-        setSession(data.session);
-        setLoading(false);
-      }
-    });
-
+    let receivedEvent = false;
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!mounted) return;
+      receivedEvent = true;
       setSession(nextSession);
       setLoading(false);
     });
+
+    // A late storage read must not restore a session after a sign-out event.
+    const restore = (stored: Session | null) => {
+      if (!mounted || receivedEvent) return;
+      setSession(stored);
+      setLoading(false);
+    };
+    void currentSession().then(restore);
 
     return () => {
       mounted = false;
@@ -42,16 +52,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) void removeVerifiedSelfie(userId).catch(() => undefined);
+  }, [userId]);
+
+  const { restricted, postingBlocked, checkFailed } = useAccountRestriction(userId);
   const value = useMemo<AuthValue>(
     () => ({
       session,
       loading,
+      restricted,
+      checkFailed,
+      postingBlocked,
       signOut: async () => {
+        if (!(await currentSession())) return;
         const { error } = await supabase.auth.signOut();
-        if (error) throw error;
+        if (error && !isMissingSession(error)) throw error;
       },
     }),
-    [loading, session],
+    [loading, session, restricted, postingBlocked, checkFailed],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

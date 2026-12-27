@@ -15,7 +15,8 @@ const nativeStorage = {
 
 const webStorage = {
   getItem: async (key: string) => globalThis.localStorage?.getItem(key) ?? null,
-  setItem: async (key: string, value: string) => globalThis.localStorage?.setItem(key, value),
+  setItem: async (key: string, value: string) =>
+    globalThis.localStorage?.setItem(key, value),
   removeItem: async (key: string) => globalThis.localStorage?.removeItem(key),
 };
 
@@ -25,9 +26,10 @@ export const supabase = createClient(
   {
     auth: {
       storage: Platform.OS === 'web' ? webStorage : nativeStorage,
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false,
+      autoRefreshToken: Platform.OS !== 'web' || typeof window !== 'undefined',
+      persistSession: Platform.OS !== 'web' || typeof window !== 'undefined',
+      flowType: 'pkce',
+      detectSessionInUrl: Platform.OS === 'web' && typeof window !== 'undefined',
     },
   },
 );

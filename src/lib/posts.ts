@@ -1,6 +1,7 @@
 import { ImagePickerAsset } from 'expo-image-picker';
 
 import { getSessionPosition } from './location';
+import { currentSession } from './session';
 import { supabase } from './supabase';
 import { Category, PostKind } from './types';
 
@@ -25,6 +26,8 @@ export type MyPost = {
   category: Category;
   note: string;
   photoUrl?: string;
+  removedAt?: string;
+  removalReason?: string;
   status: string;
   expiresAt: string;
   createdAt: string;
@@ -36,20 +39,21 @@ type MyPostRow = {
   category: Category;
   note: string;
   photo_url: string | null;
+  removed_at: string | null;
+  removal_reason: string | null;
   status: string;
   expires_at: string;
   created_at: string;
 };
 
 export async function getPostingAccess(): Promise<boolean> {
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError) throw authError;
-  if (!auth.user) return false;
+  const session = await currentSession();
+  if (!session) return false;
 
   const { data, error } = await supabase
     .from('users')
     .select('verified')
-    .eq('id', auth.user.id)
+    .eq('id', session.user.id)
     .single();
   if (error) throw error;
   return data.verified === true;
@@ -99,18 +103,17 @@ async function uploadPhotos(userId: string, photos: ImagePickerAsset[]) {
   }
 }
 
-export async function createPost(draft: PostDraft): Promise<string> {
+export async function createPost(draft: PostDraft) {
   const note = draft.note.trim();
   if (!note) throw new Error('Add a short note.');
   if (note.length > NOTE_LIMIT) throw new Error('The note is too long.');
   if (draft.photos.length > 3) throw new Error('Choose up to three photos.');
 
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError) throw authError;
-  if (!auth.user) throw new Error('Authentication required.');
+  const session = await currentSession();
+  if (!session) return;
 
   const position = await getSessionPosition();
-  const uploaded = await uploadPhotos(auth.user.id, draft.photos);
+  const uploaded = await uploadPhotos(session.user.id, draft.photos);
   const expiresAt = new Date(
     Date.now() + draft.expiryHours * 60 * 60 * 1000,
   ).toISOString();
@@ -118,7 +121,7 @@ export async function createPost(draft: PostDraft): Promise<string> {
   const { data, error } = await supabase
     .from('posts')
     .insert({
-      user_id: auth.user.id,
+      user_id: session.user.id,
       kind: draft.kind,
       category: draft.category,
       note,
@@ -141,14 +144,13 @@ export async function createPost(draft: PostDraft): Promise<string> {
 }
 
 export async function getMyPosts(): Promise<MyPost[]> {
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError) throw authError;
-  if (!auth.user) return [];
+  const session = await currentSession();
+  if (!session) return [];
 
   const { data, error } = await supabase
     .from('posts')
-    .select('id, kind, category, note, photo_url, status, expires_at, created_at')
-    .eq('user_id', auth.user.id)
+    .select('id, kind, category, note, photo_url, status, expires_at, created_at, removed_at, removal_reason')
+    .eq('user_id', session.user.id)
     .order('created_at', { ascending: false });
   if (error) throw error;
 
@@ -158,6 +160,8 @@ export async function getMyPosts(): Promise<MyPost[]> {
     category: post.category,
     note: post.note,
     photoUrl: post.photo_url ?? undefined,
+    removedAt: post.removed_at ?? undefined,
+    removalReason: post.removal_reason ?? undefined,
     status: post.status,
     expiresAt: post.expires_at,
     createdAt: post.created_at,

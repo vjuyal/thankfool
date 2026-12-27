@@ -104,7 +104,7 @@ export function LoadingState() {
   );
 }
 
-function CenteredState({
+export function CenteredState({
   action,
   detail,
   highlighted,
