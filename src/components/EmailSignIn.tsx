@@ -1,21 +1,28 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText } from './AppText';
 import { Button } from './Button';
 
-import { requestEmailCode } from '@/src/lib/email-auth';
+import { requestEmailCode, requestEmailLink } from '@/src/lib/email-auth';
 import { supabase } from '@/src/lib/supabase';
 import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
 
-export function EmailSignIn({ onClose }: { onClose: () => void }) {
-  const [stage, setStage] = useState<'email' | 'code'>('email');
+const web = Platform.OS === 'web';
+export function EmailSignIn({
+  onClose,
+  returnTo,
+}: {
+  onClose: () => void;
+  returnTo: string;
+}) {
+  const [stage, setStage] = useState<'email' | 'sent'>('email');
   const [email, setEmail] = useState('');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const address = email.trim().toLowerCase();
-  const sendCode = async () => {
+  const sendEmail = async () => {
     if (busy) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
       setError('Enter a valid email address.');
@@ -24,19 +31,21 @@ export function EmailSignIn({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(undefined);
     try {
-      const { error } = await requestEmailCode(supabase.auth, address);
+      const { error } = web
+        ? await requestEmailLink(supabase.auth, address, returnTo)
+        : await requestEmailCode(supabase.auth, address);
       if (error) {
         setError(
           error.status === 429
-            ? 'Please wait a minute before requesting another code.'
-            : 'Could not send the code. Check your email address and try again.',
+            ? 'Please wait a minute before requesting another email.'
+            : 'Could not send the email. Check your email address and try again.',
         );
         return;
       }
       setToken('');
-      setStage('code');
+      setStage('sent');
     } catch {
-      setError('Could not send the code. Check your connection and try again.');
+      setError('Could not send the email. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -64,12 +73,20 @@ export function EmailSignIn({ onClose }: { onClose: () => void }) {
   return (
     <>
       <AppText size="title" accessibilityRole="header" style={styles.title}>
-        {stage === 'email' ? 'Sign in with email' : 'Enter your code'}
+        {stage === 'email'
+          ? 'Sign in with email'
+          : web
+            ? 'Check your email'
+            : 'Enter your code'}
       </AppText>
       <AppText tone="muted" style={styles.description}>
         {stage === 'email'
-          ? "We'll send a six-digit code to your inbox."
-          : 'Enter the six-digit code sent to ' + address + '.'}
+          ? web
+            ? 'We’ll email you a sign-in link.'
+            : "We'll send a six-digit code to your inbox."
+          : web
+            ? 'Open the link sent to ' + address + ' in this browser to sign in.'
+            : 'Enter the six-digit code sent to ' + address + '.'}
       </AppText>
 
       {stage === 'email' ? (
@@ -82,7 +99,7 @@ export function EmailSignIn({ onClose }: { onClose: () => void }) {
             editable={!busy}
             keyboardType="email-address"
             onChangeText={setEmail}
-            onSubmitEditing={() => void sendCode()}
+            onSubmitEditing={() => void sendEmail()}
             placeholder="Email address"
             placeholderTextColor={colors.bodyMuted}
             returnKeyType="send"
@@ -90,9 +107,9 @@ export function EmailSignIn({ onClose }: { onClose: () => void }) {
             value={email}
           />
           <Button
-            label={busy ? 'Sending…' : 'Send code'}
+            label={busy ? 'Sending…' : web ? 'Send magic link' : 'Send code'}
             disabled={busy || !address}
-            onPress={() => void sendCode()}
+            onPress={() => void sendEmail()}
           />
           <Pressable
             accessibilityRole="button"
@@ -108,26 +125,30 @@ export function EmailSignIn({ onClose }: { onClose: () => void }) {
         </>
       ) : (
         <>
-          <TextInput
-            accessibilityLabel="Six-digit code"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            editable={!busy}
-            keyboardType="number-pad"
-            maxLength={6}
-            onChangeText={(s) => setToken(s.replace(/\D/g, '').slice(0, 6))}
-            onSubmitEditing={() => void verify()}
-            placeholder="000000"
-            placeholderTextColor={colors.outline}
-            returnKeyType="done"
-            style={[styles.input, styles.code]}
-            value={token}
-          />
-          <Button
-            label={busy ? 'Checking…' : 'Verify code'}
-            disabled={busy || token.length !== 6}
-            onPress={() => void verify()}
-          />
+          {!web && (
+            <>
+              <TextInput
+                accessibilityLabel="Six-digit code"
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+                editable={!busy}
+                keyboardType="number-pad"
+                maxLength={6}
+                onChangeText={(s) => setToken(s.replace(/\D/g, '').slice(0, 6))}
+                onSubmitEditing={() => void verify()}
+                placeholder="000000"
+                placeholderTextColor={colors.outline}
+                returnKeyType="done"
+                style={[styles.input, styles.code]}
+                value={token}
+              />
+              <Button
+                label={busy ? 'Checking…' : 'Verify code'}
+                disabled={busy || token.length !== 6}
+                onPress={() => void verify()}
+              />
+            </>
+          )}
           <View style={styles.links}>
             <Pressable
               accessibilityRole="button"
@@ -144,10 +165,10 @@ export function EmailSignIn({ onClose }: { onClose: () => void }) {
             <Pressable
               accessibilityRole="button"
               disabled={busy}
-              onPress={() => void sendCode()}
+              onPress={() => void sendEmail()}
               style={styles.link}
             >
-              <AppText size="small">Resend code</AppText>
+              <AppText size="small">{web ? 'Resend link' : 'Resend code'}</AppText>
             </Pressable>
           </View>
         </>

@@ -149,7 +149,7 @@ enabled = true
 # in emails.
 site_url = "https://thankfool.com"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://thankfool.com","http://localhost:8081","https://thankfool.com/sign-in**","http://localhost:8081/sign-in**","http://127.0.0.1:8081/sign-in**","thankfool://sign-in**"]
+additional_redirect_urls = ["https://thankfool.com","https://www.thankfool.com","http://localhost:8081","https://thankfool.com/sign-in**","http://localhost:8081/sign-in**","http://127.0.0.1:8081/sign-in**","thankfool://sign-in**"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to the local API URL (http://127.0.0.1:<port>/auth/v1).
@@ -213,11 +213,11 @@ otp_length = 6
 otp_expiry = 3600
 
 [auth.email.template.magic_link]
-subject = "Your sign-in code"
+subject = "Sign in to Thankfool"
 content_path = "./supabase/templates/email-code.html"
 
 [auth.email.template.confirmation]
-subject = "Your sign-in code"
+subject = "Sign in to Thankfool"
 content_path = "./supabase/templates/email-code.html"
 
 # Use a production-ready SMTP server

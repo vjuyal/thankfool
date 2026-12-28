@@ -49,6 +49,7 @@ export default function SignInSheet() {
     returnTo?: string;
     code?: string;
     error?: string;
+    error_code?: string;
   }>();
   const returnTo = signInDestination(params.returnTo);
   const { session, loading } = useAuth();
@@ -84,8 +85,8 @@ export default function SignInSheet() {
     !busy &&
     !loading &&
     !session &&
-    (params.error || (Platform.OS === 'web' && params.code))
-      ? 'Google sign-in could not finish. Please try again.'
+    (params.error || params.error_code || (Platform.OS === 'web' && params.code))
+      ? 'Sign-in could not finish. Please try again.'
       : undefined;
 
   const close = () => {
@@ -141,8 +142,8 @@ export default function SignInSheet() {
           >
             <X size={sizes.iconMd} color={colors.black} />
           </Pressable>
-          {Platform.OS !== 'web' && showEmail ? (
-            <EmailSignIn onClose={() => setShowEmail(false)} />
+          {showEmail ? (
+            <EmailSignIn returnTo={returnTo} onClose={() => setShowEmail(false)} />
           ) : (
             <>
               <AppText size="title" accessibilityRole="header" style={styles.title}>
@@ -162,19 +163,17 @@ export default function SignInSheet() {
                 <GoogleMark />
                 <AppText size="label">Continue with Google</AppText>
               </Pressable>
-              {Platform.OS !== 'web' && (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={() => {
-                    setError(undefined);
-                    setShowEmail(true);
-                  }}
-                  style={styles.link}
-                >
-                  <AppText size="label">Use email instead</AppText>
-                </Pressable>
-              )}
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => {
+                  setError(undefined);
+                  setShowEmail(true);
+                }}
+                style={styles.link}
+              >
+                <AppText size="label">Use email instead</AppText>
+              </Pressable>
               {__DEV__ && devToolsEnabled && (
                 <Pressable
                   onPress={() =>
