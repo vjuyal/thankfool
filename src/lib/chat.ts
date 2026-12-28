@@ -12,6 +12,9 @@ export type ChatDetails = {
   postTitle: string;
   otherFirstName: string;
   createdAt: string;
+  lastMessageBody?: string;
+  lastMessageAt?: string;
+  lastMessageMine?: boolean;
 };
 
 export type ChatMessage = {
@@ -39,6 +42,9 @@ type ChatDetailsRow = {
   post_title: string;
   other_first_name: string | null;
   created_at: string;
+  last_message_body: string | null;
+  last_message_at: string | null;
+  last_message_mine: boolean | null;
 };
 
 type ChatMessageRow = {
@@ -66,6 +72,9 @@ function toDetails(row: ChatDetailsRow): ChatDetails {
     postTitle: row.post_title,
     otherFirstName: row.other_first_name?.trim() || 'Neighbour',
     createdAt: row.created_at,
+    lastMessageBody: row.last_message_body ?? undefined,
+    lastMessageAt: row.last_message_at ?? undefined,
+    lastMessageMine: row.last_message_mine ?? undefined,
   };
 }
 

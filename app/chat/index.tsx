@@ -15,7 +15,7 @@ import {
 import { SessionRequired } from '@/src/components/SessionRequired';
 import { useAuth } from '@/src/lib/auth';
 import { ChatDetails, getChats } from '@/src/lib/chat';
-import { formatDistance } from '@/src/lib/format';
+import { formatDistance, formatRelativeTime } from '@/src/lib/format';
 import { isMissingSession } from '@/src/lib/session';
 import { supabase } from '@/src/lib/supabase';
 import {
@@ -215,10 +215,24 @@ function ChatsScreenContent() {
                       />
                     </View>
                     <View style={styles.copy}>
-                      <AppText size="input">{chat.otherFirstName}</AppText>
+                      <View style={styles.cardTop}>
+                        <AppText size="input">{chat.otherFirstName}</AppText>
+                        {chat.lastMessageAt ? (
+                          <AppText size="tiny" tone="muted">
+                            {formatRelativeTime(chat.lastMessageAt, now)}
+                          </AppText>
+                        ) : null}
+                      </View>
                       <AppText numberOfLines={1} tone="muted">
-                        {chat.postTitle}
+                        {chat.lastMessageBody
+                          ? `${chat.lastMessageMine ? 'You: ' : ''}${chat.lastMessageBody}`
+                          : chat.postTitle}
                       </AppText>
+                      {chat.lastMessageBody ? (
+                        <AppText numberOfLines={1} size="tiny" tone="muted">
+                          {chat.postTitle}
+                        </AppText>
+                      ) : null}
                     </View>
                   </Pressable>
                 ))}
@@ -277,6 +291,12 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: spacing.sm,
     justifyContent: 'center',
+  },
+  cardTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+    justifyContent: 'space-between',
   },
   card: {
     alignItems: 'center',
