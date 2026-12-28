@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Camera, Clock3, Droplet, Gift, Lock, Search, X } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
@@ -60,8 +60,8 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
   const [posts, setPosts] = useState<MyPost[]>([]);
   const [waterPoints, setWaterPoints] = useState<OwnedWaterPoint[]>([]);
   const [loading, setLoading] = useState(true);
-  const noteRef = useRef<TextInput>(null);
-  const formRef=useRef<ScrollView>(null);
+  const noteRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const formRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [kind, setKind] = useState<PostKind>(initialKind);
   const [category, setCategory] = useState<Category>('food');
   const [note, setNote] = useState('');

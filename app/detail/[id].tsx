@@ -66,6 +66,9 @@ export default function DetailScreen() {
   const { session, loading: restoring, postingBlocked } = useAuth();
 
   const [removed, setRemoved] = useState<RemovedPost>();
+  // Reading the clock during render makes the expiry check unstable; a reload
+  // on focus keeps it honest without calling Date.now() in the render path.
+  const [now, setNow] = useState(() => Date.now());
   const [noteOffset,setNoteOffset] = useState(0);
   const detailsRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [retry, setRetry] = useState(0);
@@ -79,6 +82,7 @@ export default function DetailScreen() {
       setPost(undefined);
       setVerifiedPoster(undefined);
       setRemoved(undefined);
+      setNow(Date.now());
       void getNearbyPost(id)
         .then((result) => {
           if (!active) return;
@@ -133,7 +137,7 @@ export default function DetailScreen() {
     );
 
   if (!post) return <LoadingState />;
-  const expired = post.status === 'expired' || (post.status === 'open' && Date.parse(post.expiresAt) <= Date.now());
+  const expired = post.status === 'expired' || (post.status === 'open' && Date.parse(post.expiresAt) <= now);
   if (expired && post.userId !== session?.user.id) return <Screen>
     <PageHeader title="Post" />
     <CenteredState icon={Clock3} title="Post" highlighted="expired." detail="The time to respond to this post has passed." action="Browse nearby" onAction={() => router.replace('/search')} />
