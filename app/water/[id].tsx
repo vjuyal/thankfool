@@ -8,6 +8,7 @@ import {
   AppText,
   Button,
   ConfirmSheet,
+  CenteredState,
   ErrorState,
   LoadingState,
   NearbyMap,
@@ -135,10 +136,40 @@ export default function WaterPointScreen() {
     );
   }
 
-  if(!point) return <Screen>
-      <PageHeader title="Water point" />
-      <ErrorState title="Water point" highlighted="unavailable." detail="We couldn’t find this point or you don’t have access." action="Retry" onAction={() => void load()} />
-    </Screen>;
+  if (!point) {
+    // A shared water link opened by someone who is not signed in cannot read the
+    // point at all: water_points is revoked from anon. That is a sign-in prompt,
+    // not a missing point.
+    const signedOut = !session;
+    return (
+      <Screen>
+        <PageHeader title="Water point" />
+        {signedOut ? (
+          <CenteredState
+            icon={Droplet}
+            title="Sign in to see"
+            highlighted="this water point."
+            detail="Water points are shared between neighbours who are signed in."
+            action="Sign in"
+            onAction={() =>
+              router.replace({
+                pathname: '/sign-in',
+                params: { returnTo: `/water/${params.id}` },
+              })
+            }
+          />
+        ) : (
+          <ErrorState
+            title="Water point"
+            highlighted="unavailable."
+            detail="We couldn’t find this point or you don’t have access."
+            action="Retry"
+            onAction={() => void load()}
+          />
+        )}
+      </Screen>
+    );
+  }
 
   const mine = point.ownerId === session?.user.id;
   const mapPoint: WaterPoint | undefined = point
