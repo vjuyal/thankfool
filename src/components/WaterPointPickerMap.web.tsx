@@ -36,7 +36,7 @@ export function WaterPointPickerMap({ position, onChange }: WaterPointPickerMapP
     if (!view || !position) return;
     const center = view.map.getCenter();
     if (center.lat !== position.lat || center.lng !== position.lng) {
-      view.map.panTo([position.lat, position.lng], { animate: false });
+      view.map.setView([position.lat, position.lng], Math.max(16,view.map.getZoom()), { animate: false });
     }
   }, [view, position]);
   return (

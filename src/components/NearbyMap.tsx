@@ -347,8 +347,8 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function Ne
         tintColor: colors.waterMarkerTint,
       }))
     : [];
-  const giveMarkers: AppleMaps.Marker[] = posts.map((post) => ({
-    coordinates: post.approximateMapPoint,
+  const giveMarkers: AppleMaps.Marker[] = posts.filter(post => post.approximateMapPoint).map((post) => ({
+    coordinates: post.approximateMapPoint!,
     id: post.id,
     monogram: post.kind === 'give' ? 'G' : 'N',
     tintColor: colors.yellow,

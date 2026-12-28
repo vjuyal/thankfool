@@ -16,7 +16,7 @@ import { reportHeadline } from '@/src/lib/report-reasons';
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
 type QueueProps = {
-  rows: AdminReport[];
+  onRefresh:()=>void; rows: AdminReport[];
   busy: boolean;
   latestDecision?: string;
   onAction: (row: AdminReport, action: () => Promise<void>) => void;
@@ -40,7 +40,7 @@ function reportAge(row: AdminReport, now: number) {
   return formatRelativeTime(row.resolved_at ?? row.created_at, now);
 }
 
-export function AdminReports({ rows, busy, latestDecision, onAction }: QueueProps) {
+export function AdminReports({ onRefresh, rows, busy, latestDecision, onAction }: QueueProps) {
   const [expanded, setExpanded] = useState(false);
   const [confirm, setConfirm] = useState<AdminReport>();
   const [viewing, setViewing] = useState<AdminReport>();
@@ -84,7 +84,7 @@ export function AdminReports({ rows, busy, latestDecision, onAction }: QueueProp
           title="All"
           highlighted="clear."
           detail="No reports are waiting for review."
-          icon={ClipboardCheck}
+          icon={ClipboardCheck} action="Refresh" onAction={onRefresh}
         />
       ) : (
         pending.map((row) => (
@@ -183,7 +183,7 @@ export function AdminReports({ rows, busy, latestDecision, onAction }: QueueProp
               </Pressable>
               {viewing.target_photo_url ? (
                 <Image
-                  source={{ uri: viewing.target_photo_url }}
+                  accessibilityLabel={itemName(viewing)} source={{ uri: viewing.target_photo_url }}
                   style={styles.photo}
                   resizeMode="contain"
                 />
@@ -218,7 +218,7 @@ function PendingCard({
   const isPost = row.target_type === 'post';
   const Icon = categoryIcons[row.category ?? 'other'] ?? categoryIcons.other;
   const name =
-    row.reported_name || (row.target_type === 'user' && row.target_title) || 'Neighbour';
+    row.reported_name || (row.target_type === 'user' && row.target_title) || 'Name unavailable';
   const joined = row.member_since
     ? new Date(row.member_since).toLocaleDateString('en-US', {
         month: 'short',
@@ -236,7 +236,7 @@ function PendingCard({
           <View style={styles.tile}>
             {row.target_photo_url && !failed ? (
               <Image
-                source={{ uri: row.target_photo_url }}
+                accessibilityLabel={itemName(row)} resizeMode="contain" source={{ uri: row.target_photo_url }}
                 style={StyleSheet.absoluteFill}
                 onError={() => setFailed(true)}
               />
@@ -256,6 +256,7 @@ function PendingCard({
           <AppText numberOfLines={2} size="input">
             {isPost ? itemName(row) : name}
           </AppText>
+          {isPost ? <AppText size="small">Posted by {name}</AppText> : null}
           {isPost ? (
             row.target_exists ? (
               <Pressable
@@ -318,20 +319,9 @@ function PendingCard({
         ) : null}
       </View>
       <View>
-        <Button
-          disabled={busy || unavailable}
-          label={isPost ? 'Remove post' : 'Restrict person'}
-          onPress={onConfirm}
-        />
-        <Pressable
-          accessibilityRole="button"
-          disabled={busy}
-          onPress={onDismiss}
-          style={styles.dismiss}
-        >
-          <AppText size="small" tone="muted">
-            Dismiss
-          </AppText>
+        <Button disabled={busy} label="Dismiss" onPress={onDismiss} />
+        <Pressable accessibilityRole="button" disabled={busy || unavailable} onPress={onConfirm} style={styles.dismiss}>
+          <AppText size="label" style={{color:colors.error}}>{isPost?'Remove post':'Restrict person'}</AppText>
         </Pressable>
       </View>
     </View>
@@ -350,8 +340,8 @@ const styles = StyleSheet.create({
   },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   tile: {
-    width: 56,
-    height: 56,
+    width: 96,
+    height: 96,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.md,

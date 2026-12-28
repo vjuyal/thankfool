@@ -11,6 +11,7 @@ type ButtonProps = {
   icon?: LucideIcon;
   variant?: 'yellow' | 'white' | 'black';
   disabled?: boolean;
+  disabledReason?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -19,7 +20,7 @@ export function Button({
   onPress,
   icon: Icon,
   variant = 'yellow',
-  disabled,
+  disabled, disabledReason,
   style,
 }: ButtonProps) {
   const backgroundColor =
@@ -28,33 +29,36 @@ export function Button({
       : variant === 'black'
         ? colors.black
         : colors.white;
-  const textTone = variant === 'black' ? 'yellow' : 'default';
+  const textTone = !disabled && variant === 'black' ? 'yellow' : 'default';
   return (
     <View style={[styles.container, style]}>
       <Pressable
         accessibilityRole="button"
-        disabled={disabled}
+        accessibilityState={{disabled:!!disabled}} accessibilityHint={disabled ? disabledReason : undefined} disabled={disabled}
         onPress={onPress}
         style={({ pressed }) => [
           styles.button,
           variant === 'white' && styles.secondary,
-          { backgroundColor, opacity: disabled ? 0.45 : pressed ? 0.72 : 1 },
+          { backgroundColor, opacity: pressed && !disabled ? 0.72 : 1 }, disabled && styles.disabled,
         ]}
       >
         {Icon ? (
           <Icon
-            color={variant === 'black' ? colors.yellow : colors.black}
+            color={!disabled && variant === 'black' ? colors.yellow : colors.black}
             size={sizes.iconSm}
           />
         ) : null}
         <AppText size="label" tone={textTone}>{label}</AppText>
       </Pressable>
+      {disabled && disabledReason ? <AppText size="small" style={styles.reason}>{disabledReason}</AppText>:null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { alignSelf: 'stretch', height: sizes.button },
+  container: { alignSelf: 'stretch', minHeight: sizes.button },
+  disabled: {backgroundColor:colors.surfaceLow, borderColor:colors.muted},
+  reason:{ textAlign:'center',marginTop:spacing.xs },
   button: {
     alignItems: 'center',
     borderColor: colors.black,
@@ -62,7 +66,7 @@ const styles = StyleSheet.create({
     borderWidth: border.strong,
     flexDirection: 'row',
     gap: spacing.sm,
-    height: sizes.button,
+    minHeight: sizes.button,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },

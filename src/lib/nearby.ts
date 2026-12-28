@@ -1,8 +1,10 @@
-import { CoarsePosition, getSessionPosition } from './location';
+import { CoarsePosition, getSessionPosition, getForegroundLocationStatus } from './location';
 import { Category, NearbyPost, PostKind } from './types';
 
 import { currentSession } from '@/src/lib/session';
 import { supabase } from '@/src/lib/supabase';
+
+type MappedPost = NearbyPost & { distanceM: number; approximateMapPoint: { latitude: number; longitude: number } };
 
 export const RADIUS_KM = 3;
 
@@ -18,13 +20,13 @@ type NearbyPostRow = {
   created_at: string;
   first_name: string | null;
   give_count: number;
-  distance_m: number;
+  distance_m: number | null;
 };
 
 function toNearbyPost(
   row: NearbyPostRow,
   index: number,
-  origin: CoarsePosition,
+  origin?: CoarsePosition,
   photoUrls?: string[],
 ): NearbyPost {
   return {
@@ -40,8 +42,8 @@ function toNearbyPost(
     expiresAt: row.expires_at,
     createdAt: row.created_at,
     giveCount: row.give_count,
-    distanceM: row.distance_m,
-    approximateMapPoint: approximateMapPoint(row.id, row.distance_m, origin),
+    distanceM: origin ? row.distance_m ?? undefined : undefined,
+    approximateMapPoint: origin && row.distance_m != null ? approximateMapPoint(row.id, row.distance_m, origin) : undefined,
     featured: index === 0,
     detail: row.kind === 'give' ? 'available now' : 'requested',
     history: `Gave ${row.give_count} ${row.give_count === 1 ? 'time' : 'times'}`,
@@ -63,7 +65,7 @@ function approximateMapPoint(id: string, distanceM: number, origin: CoarsePositi
   };
 }
 
-export async function getNearbyPosts(): Promise<NearbyPost[]> {
+export async function getNearbyPosts(): Promise<MappedPost[]> {
   const position = await getSessionPosition();
   const { data, error } = await supabase.rpc('nearby_posts', {
     lat: position.lat,
@@ -74,7 +76,7 @@ export async function getNearbyPosts(): Promise<NearbyPost[]> {
   if (error) throw error;
   return ((data ?? []) as NearbyPostRow[]).map((row, index) =>
     toNearbyPost(row, index, position),
-  );
+  ) as MappedPost[];
 }
 
 export type RemovedPost = {
@@ -110,12 +112,18 @@ export async function getNearbyPost(
         : [photosResult.data.photo_url].filter(Boolean)) as string[],
     };
   }
-  const position = await getSessionPosition();
+  // A shared post is readable even if the viewer hasn't enabled Nearby.
+  // Only an actual location fix may produce a distance or a map pin.
+  const position = await getForegroundLocationStatus()
+    .then(status => status === 'granted' ? getSessionPosition() : undefined)
+    .catch(() => undefined);
+  // get_nearby_post is STRICT and uses the origin only for the distance.
+  // A missing fix must never be displayed as a real position.
   const postResult = await supabase
     .rpc('get_nearby_post', {
       post_id: id,
-      lat: position.lat,
-      lng: position.lng,
+      lat: position?.lat ?? 0,
+      lng: position?.lng ?? 0,
     })
     .maybeSingle();
 

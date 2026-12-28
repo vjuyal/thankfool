@@ -1,13 +1,14 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Grid2X2, MapPin, Search } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, TextInput, View } from 'react-native';
 
 import {
   AppText,
   BottomBar,
   Chip,
   DevLocationPanel,
+  EmptyState,
   ErrorState,
   LoadingState,
   LocationPermissionSheet,
@@ -52,6 +53,7 @@ export default function SearchScreen() {
 function NearbyContent({ viewerId }: { viewerId?: string }) {
   const params = useLocalSearchParams<{ state?: ForcedState; waterPoint?: string }>();
   const requestedPoint = useRef(params.waterPoint);
+  const {width} = useWindowDimensions(); const desktop = Platform.OS==='web' && width > 900;
   const [mode, setMode] = useState<NearbyMode>('water');
   const [posts, setPosts] = useState<NearbyPost[]>([]);
   const [waterPoints, setWaterPoints] = useState<WaterPoint[]>([]);
@@ -280,6 +282,7 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
   const waterVisible = showResults && mode === 'water' && Boolean(mapCenter);
   const activeWaterPoint = waterPoints.find((point) => point.id === activeWaterPointId);
 
+  const mapVisible = waterVisible || (desktop && showResults && Boolean(mapCenter));
   useEffect(() => {
     if (
       !waterVisible ||
@@ -288,8 +291,8 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
     ) {
       return;
     }
-    mapRef.current?.focusPoint(activeWaterPoint, waterSheetMeasurement.height);
-  }, [activeWaterPoint, waterSheetMeasurement, waterVisible]);
+    mapRef.current?.focusPoint(activeWaterPoint, desktop ? 0 : waterSheetMeasurement.height);
+  }, [activeWaterPoint, waterSheetMeasurement, waterVisible,desktop]);
 
   return (
     <Screen>
@@ -308,7 +311,7 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
           <NearbyModeSwitch
             mode={mode}
             onChange={(nextMode) => {
-              if (nextMode === 'gives') mapRef.current?.pause();
+              if (!desktop && nextMode === 'gives') mapRef.current?.pause();
               setActiveWaterPointId(undefined);
               setWaterSheetLevel('rest');
               setMode(nextMode);
@@ -365,43 +368,47 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
         ) : null}
         {mapCenter ? (
           <View
-            accessibilityElementsHidden={!waterVisible}
-            importantForAccessibility={waterVisible ? 'auto' : 'no-hide-descendants'}
-            pointerEvents={waterVisible ? 'auto' : 'none'}
+            accessibilityElementsHidden={!mapVisible}
+            importantForAccessibility={mapVisible ? 'auto' : 'no-hide-descendants'}
+            pointerEvents={mapVisible ? 'auto' : 'none'}
             onLayout={(event) => setWaterMapHeight(event.nativeEvent.layout.height)}
-            style={[styles.waterResults, !waterVisible && styles.waterResultsHidden]}
+            style={[styles.waterResults, desktop && {right:"40%"}, !mapVisible && styles.waterResultsHidden]}
           >
             <NearbyMap
-              active={waterVisible}
+              key={mapCenter.lat+","+mapCenter.lng} active={mapVisible}
               center={mapCenter}
               onMapInteraction={() => {
+                if(!waterVisible) return;
                 cancelWaterAreaRequest();
                 setActiveWaterPointId(undefined);
                 setWaterSheetLevel('peek');
               }}
               onOpenWaterPoint={selectWaterPoint}
               onRecentre={() => {
+                if(!waterVisible) return;
                 setActiveWaterPointId(undefined);
                 void fetchWaterArea(mapCenter, true);
               }}
               onViewportSettled={(center) =>
-                void fetchWaterArea(center, centersMatch(center, mapCenter))
+                waterVisible && void fetchWaterArea(center, centersMatch(center, mapCenter))
               }
-              posts={[]}
+              posts={waterVisible ? [] : visiblePosts}
               ref={mapRef}
               selectedWaterPointId={activeWaterPointId}
-              waterLayerEnabled
+              waterLayerEnabled={waterVisible}
               waterPoints={waterPoints}
-              {...(Platform.OS === 'web' ? { sheetHeight: waterSheetMeasurement.height } : {})}
+              {...(Platform.OS === 'web' ? { sheetHeight: desktop ? 0 : waterSheetMeasurement.height } : {})}
             />
+          </View>
+        ) : null}
             {waterVisible ? (
-              <View style={styles.nearestWater}>
+              <View style={[styles.nearestWater,desktop && {left:"60%",top:0}]}>
                 <NearestWaterStrip
                   activePointId={activeWaterPointId}
                   availableHeight={waterMapHeight}
                   deviceCentered={waterDeviceCentered}
                   error={waterAreaError}
-                  level={waterSheetLevel}
+                  desktop={desktop} level={desktop?"tall":waterSheetLevel}
                   onAvailabilityChange={updateWaterAvailability}
                   onHeightChange={(height, pointId) =>
                     setWaterSheetMeasurement((last) =>
@@ -419,15 +426,15 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
                 />
               </View>
             ) : null}
-          </View>
-        ) : null}
         {showResults && mode === 'gives' ? (
           <ScrollView
-            contentContainerStyle={styles.list}
+            key={category ?? "all"} style={[{flex:1},desktop && {width:"40%",alignSelf:"flex-end"}]} contentContainerStyle={[styles.list, visiblePosts.length === 0 && {flexGrow:1}]}
             showsVerticalScrollIndicator={false}
           >
             {visiblePosts.length === 0 ? (
-              <AppText tone="muted">No gives or needs nearby yet.</AppText>
+              search.trim() || category ? (
+              <EmptyState title="No" highlighted="matches." detail="Try browsing all gives and needs in this area." action="Clear filters" onAction={() => {setCategory(null); setSearch('');}} />
+            ) : <EmptyState title="Nothing" highlighted="nearby yet." detail="Be the first to share a give or need in this area." onAction={() => router.push('/post')} />
             ) : (
               visiblePosts.map((post) => <PostCard key={post.id} post={post} />)
             )}
@@ -506,7 +513,7 @@ const styles = StyleSheet.create({
   list: {
     gap: 14,
     padding: 20,
-    paddingBottom: sizes.bottomBarClearance + spacing.lg,
+    paddingBottom: spacing.lg,
     paddingTop: spacing.sm,
   },
 });

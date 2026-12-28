@@ -139,11 +139,7 @@ export function BottomBar({ active }: { active: Tab }) {
 
 const styles = StyleSheet.create({
   anchor: {
-    bottom: 16,
-    left: spacing.none,
-    position: 'absolute',
-    right: spacing.none,
-    zIndex: 10,
+    flexShrink: 0, paddingVertical: spacing.sm,
   },
   shell: {
     borderColor: colors.black,

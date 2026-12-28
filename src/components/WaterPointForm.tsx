@@ -58,6 +58,8 @@ export function WaterPointForm({
   const [position, setPosition] = useState<CoarsePosition | undefined>(
     initial?.position,
   );
+  const [locating,setLocating]=useState(!initial?.position);
+  const [attempt,setAttempt]=useState(0);
   const [locationMessage, setLocationMessage] = useState(
     initial?.position ? undefined : 'Finding your location…',
   );
@@ -65,16 +67,17 @@ export function WaterPointForm({
 
   useEffect(() => {
     if (initial?.position) return;
+    setLocating(true);setLocationMessage("Finding your location…");
     let active = true;
     void getWaterPointStartPosition()
       .then((nextPosition) => {
         if (!active) return;
         setPosition(nextPosition);
-        setLocationMessage(undefined);
+        setLocating(false);setLocationMessage(undefined);
       })
       .catch((nextError: unknown) => {
         if (!active) return;
-        setLocationMessage(
+        setLocating(false);setLocationMessage(
           nextError instanceof Error
             ? nextError.message
             : 'Your location could not be found. Move the map to place the pin manually.',
@@ -83,7 +86,7 @@ export function WaterPointForm({
     return () => {
       active = false;
     };
-  }, [initial?.position]);
+  }, [initial?.position,attempt]);
 
   const toggleWaterType = (value: WaterType) => {
     setWaterTypes((current) =>
@@ -278,13 +281,14 @@ export function WaterPointForm({
             </AppText>
           ) : null}
         </View>
-        <WaterPointPickerMap onChange={setPosition} position={position} />
+        {!locating && <WaterPointPickerMap onChange={setPosition} position={position} />}
         <View style={styles.mapHint}>
           <MapPin color={colors.waterInk} size={16} strokeWidth={border.width} />
           <AppText size="tiny" tone="muted">
             Move the map under the pin to correct the spot.
           </AppText>
         </View>
+        {locationMessage && !locating && !position ? <Button variant="white" label="Try my location again" onPress={()=>setAttempt(n=>n+1)} />:null}
         {locationMessage ? (
           <AppText accessibilityRole="alert" size="tiny" style={styles.message}>
             {locationMessage}
@@ -299,7 +303,7 @@ export function WaterPointForm({
       ) : null}
 
       <Button
-        disabled={disabled || pending}
+        disabled={disabled || pending} disabledReason={disabled?"Posting is restricted on this account.":undefined}
         icon={Droplet}
         label={pending ? 'Saving…' : submitLabel}
         onPress={submit}

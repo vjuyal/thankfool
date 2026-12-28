@@ -138,7 +138,7 @@ function ChatsScreenContent() {
           />
         ) : null}
         {!loading && !empty ? (
-          <ScrollView contentContainerStyle={styles.list}>
+          <ScrollView style={{flex:1}} contentContainerStyle={styles.list}>
             {waterAsks.length > 0 ? (
               <View style={styles.section}>
                 <AppText size="heading">Water asks</AppText>
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   list: {
     gap: spacing.lg,
     padding: 20,
-    paddingBottom: sizes.bottomBarClearance,
+    paddingBottom: spacing.lg,
   },
   section: { gap: spacing.sm },
   askCard: {

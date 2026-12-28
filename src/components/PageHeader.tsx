@@ -12,7 +12,7 @@ export function PageHeader({ title }: { title: string }) {
       <Pressable
         accessibilityLabel="Back"
         accessibilityRole="button"
-        onPress={() => router.back()}
+        onPress={() => router.canGoBack() ? router.back() : router.replace('/search')}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}
       >
         <ArrowLeft color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />

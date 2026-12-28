@@ -1,7 +1,7 @@
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Image,
+  Image, Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,7 +10,10 @@ import {
   View,
 } from 'react-native';
 
-import { AppText, Button, PageHeader, Screen } from '@/src/components';
+import { AppText, Button, CenteredState, PageHeader, Screen } from '@/src/components';
+import {ConfirmSheet} from '@/src/components/ConfirmSheet';
+import {Trash2} from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdminReports } from '@/src/components/AdminReports';
 import { SessionRequired } from '@/src/components/SessionRequired';
 import {
@@ -189,7 +192,7 @@ function AdminArea() {
         ) : null}
         {loading || !allowed ? null : tab === 'Verifications' ? (
           verifications.length === 0 && !error ? (
-            <AppText tone="muted">No pending verifications.</AppText>
+            <CenteredState title="All" highlighted="clear." detail="No selfies are waiting for review." action="Refresh" onAction={()=>setRevision(value=>value+1)} />
           ) : (
             verifications.map((row) => (
               <VerificationCard
@@ -201,7 +204,7 @@ function AdminArea() {
             ))
           )
         ) : reports ? (
-          <AdminReports
+          <AdminReports onRefresh={()=>setRevision(value=>value+1)}
             rows={reports}
             busy={!!busy}
             latestDecision={latestDecision}
@@ -244,12 +247,16 @@ function VerificationCard({
   busy: boolean;
   onReview: (decision: 'approve' | 'reject') => void;
 }) {
+  const [preview, setPreview] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
   const [photoStatus, setPhotoStatus] = useState<'loading' | 'ready' | 'failed'>(
     'loading',
   );
   const [photo, setPhoto] = useState<string>();
+  const [attempt,setAttempt]=useState(0);
   useEffect(() => {
     if (!row.has_selfie) return;
+    setPhotoStatus("loading");setPhoto(undefined);
     let active = true;
     void getAdminSelfieUrl(row).then(
       (url) => {
@@ -262,30 +269,37 @@ function VerificationCard({
     return () => {
       active = false;
     };
-  }, [row]);
+  }, [row,attempt]);
 
   return (
     <View style={styles.card}>
       {photo && photoStatus !== 'failed' ? (
-        <Image
+<Pressable accessibilityRole="button" accessibilityLabel="Open full-size selfie" onPress={()=>setPreview(true)}>
+        <Image resizeMode="contain"
           accessibilityLabel="Verification selfie"
           onError={() => setPhotoStatus('failed')}
           onLoad={() => setPhotoStatus('ready')}
           source={{ uri: photo, cache: 'reload' }}
-          style={styles.selfie}
-        />
+          style={styles.selfie} />
+        </Pressable>
       ) : (
         <AppText tone="muted">
-          {row.has_selfie && photoStatus === 'loading'
-            ? 'Loading selfie…'
-            : 'Selfie unavailable. Pull down to retry.'}
+          {row.has_selfie && photoStatus==="loading"?"Loading selfie…":"Selfie unavailable."}
         </AppText>
       )}
+      {photoStatus==="failed" && <Button variant="white" label="Retry selfie" onPress={()=>setAttempt(n=>n+1)} />}
       <AppText size="heading">{row.first_name || 'Name unavailable'}</AppText>
       <AppText tone="muted">{row.phone || 'No phone on account'}</AppText>
       <AppText size="small" tone="muted">
         {pendingAge(row.submitted_at)}
       </AppText>
+      {preview && photo && <Modal visible onRequestClose={()=>setPreview(false)}>
+        <SafeAreaView style={styles.preview}>
+          <Image resizeMode="contain" accessibilityLabel="Full-size verification selfie" source={{uri:photo}} style={{flex:1,width:'100%'}}/>
+          <Button label="Close" onPress={()=>setPreview(false)}/>
+        </SafeAreaView>
+      </Modal>}
+      <ConfirmSheet open={rejecting} destructive icon={Trash2} title={'Reject '+(row.first_name || 'this selfie')+'?'} detail="Only reject if you can’t verify the person from this photo. Rejection permanently deletes the selfie and they’ll need to submit another one." action="Reject and delete selfie" cancelLabel="Cancel" onClose={()=>setRejecting(false)} onConfirm={()=>{setRejecting(false);onReview('reject');}}/>
       <View style={styles.actions}>
         <Button
           disabled={
@@ -293,6 +307,7 @@ function VerificationCard({
             row.review_approved === false ||
             (row.review_approved === null && photoStatus !== 'ready')
           }
+          disabledReason={row.review_approved===false?'Finish the pending rejection.':row.review_approved===null && photoStatus!=='ready'?'Review the selfie before approving.':undefined}
           label={row.review_approved === true ? 'Retry approval' : 'Approve'}
           onPress={() => onReview('approve')}
           style={styles.action}
@@ -300,7 +315,7 @@ function VerificationCard({
         <Button
           disabled={busy || row.review_approved === true}
           label={row.review_approved === false ? 'Retry rejection' : 'Reject'}
-          onPress={() => onReview('reject')}
+          onPress={() => setRejecting(true)}
           style={styles.action}
           variant="white"
         />
@@ -351,7 +366,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.md,
   },
-  selfie: { aspectRatio: 1, borderRadius: radius.md, width: '100%' },
+  preview: {flex:1,padding:spacing.md,backgroundColor:colors.surface}, selfie: { aspectRatio: 3/4, borderRadius: radius.md, width: '100%', maxWidth:390,alignSelf:'center' },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
   reportsContent: { flexGrow: 1, paddingBottom: spacing.xl },

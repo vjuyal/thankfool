@@ -5,13 +5,13 @@ import {
   Flag,
   type LucideIcon,
   MapPin,
-  MessageCircle,
+  MessageCircle, Pencil, Trash2,
   Share,
 } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useRef, type ComponentRef } from 'react';
 import {
   Image,
-  Pressable,
+  Pressable, TextInput,
   ScrollView,
   StyleSheet,
   Platform,
@@ -28,9 +28,13 @@ import {
   Button,
   DecorativeMap,
   LoadingState,
+  CenteredState,
+  ErrorState,
   UrgencyBadge,
   categoryIcons,
 } from '@/src/components';
+import {ConfirmSheet} from '@/src/components/ConfirmSheet';
+import { NOTE_LIMIT, updateOwnPost } from '@/src/lib/posts';
 import { useAuth } from '@/src/lib/auth';
 import { getOrCreateChat } from '@/src/lib/chat';
 import { formatDistance } from '@/src/lib/format';
@@ -45,22 +49,32 @@ export default function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const width = Platform.OS === 'web' ? Math.min(windowWidth, 430) : windowWidth;
+  const desktop=Platform.OS==="web" && windowWidth>900;
+  const width = desktop ? Math.min(windowWidth,1200)/2 : Platform.OS === 'web' ? Math.min(windowWidth, 430) : windowWidth;
   const [verifiedPoster, setVerifiedPoster] = useState<string>();
   const [post, setPost] = useState<NearbyPost>();
+  const [photoFailed,setPhotoFailed] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [comingSoon, setComingSoon] = useState(false);
+  const [editing,setEditing]=useState(false);
+  const [draft,setDraft]=useState('');
+  const [removing,setRemoving]=useState(false);
+  const [saving,setSaving]=useState(false);
+
   const [openingChat, setOpeningChat] = useState(false);
   const [chatError, setChatError] = useState<string>();
-  const { session, postingBlocked } = useAuth();
+  const { session, loading: restoring, postingBlocked } = useAuth();
 
   const [removed, setRemoved] = useState<RemovedPost>();
+  const [noteOffset,setNoteOffset] = useState(0);
+  const detailsRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [retry, setRetry] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
+      if (restoring || !id) return;
       let active = true;
-      setUnavailable(false);
+      setUnavailable(false);setPhotoFailed(false);setEditing(false);setRemoving(false);setSaving(false);setOpeningChat(false);setChatError(undefined);setPhotoIndex(0);
       setPost(undefined);
       setVerifiedPoster(undefined);
       setRemoved(undefined);
@@ -86,13 +100,14 @@ export default function DetailScreen() {
       return () => {
         active = false;
       };
-    }, [id, session?.user.id]),
+    }, [id, session?.user.id, restoring, retry]),
   );
 
   if (unavailable)
     return (
       <Screen>
-        <PageHeader title="Post unavailable" />
+        <PageHeader title="Post" />
+        <ErrorState title="Post" highlighted="unavailable." detail="We couldn’t load this post from the shared link." onAction={() => setRetry(n => n + 1)} />
       </Screen>
     );
   if (removed && session)
@@ -103,7 +118,7 @@ export default function DetailScreen() {
           {removed.photos.map((uri) => (
             <Image
               key={uri}
-              source={{ uri }}
+              accessibilityLabel={removed.note} source={{ uri }}
               style={styles.removedImage}
               resizeMode="contain"
             />
@@ -117,14 +132,35 @@ export default function DetailScreen() {
     );
 
   if (!post) return <LoadingState />;
-  const distance = formatDistance(post.distanceM);
+  const expired = post.status === 'expired' || (post.status === 'open' && Date.parse(post.expiresAt) <= Date.now());
+  if (expired && post.userId !== session?.user.id) return <Screen>
+    <PageHeader title="Post" />
+    <CenteredState icon={Clock3} title="Post" highlighted="expired." detail="The time to respond to this post has passed." action="Browse nearby" onAction={() => router.replace('/search')} />
+  </Screen>
+  const distance = post.distanceM == null ? undefined : formatDistance(post.distanceM);
   const CategoryIcon = categoryIcons[post.category];
   const isOwnPost = post.userId === session?.user.id;
-  const photoUrls = post.photoUrls?.length
+  const photoUrls = photoFailed?[]:post.photoUrls?.length
     ? post.photoUrls
     : post.photoUrl
       ? [post.photoUrl]
       : [];
+
+  const pickedUp = post.status === 'picked_up';
+  const canManage = isOwnPost && post.status === 'open' && !expired;
+  const changePost = async (remove: boolean) => {
+    if (!canManage || saving || (!remove && !draft.trim())) return;
+    setSaving(true);
+    setChatError(undefined);
+    try {
+      await updateOwnPost(post.id, remove ? null : draft.trim());
+      setEditing(false);
+      if (remove) router.replace('/profile');
+      else setRetry(value=>value+1);
+    } catch {
+      setChatError('Couldn’t update your post. Check that it is still open and try again.');
+    } finally { setRemoving(false); setSaving(false); }
+  };
 
   const openChat = async () => {
     if (postingBlocked || isOwnPost) return;
@@ -143,8 +179,8 @@ export default function DetailScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.hero}>
+    <View style={[styles.screen,desktop&&styles.desktop]}>
+      <View style={[styles.hero,desktop&&styles.desktopHero]}>
         {photoUrls.length > 0 ? (
           <ScrollView
             horizontal
@@ -157,25 +193,25 @@ export default function DetailScreen() {
             showsHorizontalScrollIndicator={false}
             style={styles.photo}
           >
-            {photoUrls.map((photoUrl) => (
+            {photoUrls.map((photoUrl,index) => (
               <Image
-                key={photoUrl}
+                key={photoUrl} onError={()=>setPhotoFailed(true)}
                 resizeMode="cover"
-                source={{ uri: photoUrl }}
+                accessibilityLabel={photoUrls.length>1?post.title+", photo "+(index+1)+" of "+photoUrls.length:post.title} source={{ uri: photoUrl }}
                 style={[styles.photo, { width }]}
               />
             ))}
           </ScrollView>
         ) : (
           <View style={[styles.photo, styles.photoFallback]}>
-            <CategoryIcon color={colors.black} size={72} strokeWidth={border.width} />
+            <CenteredState compact icon={CategoryIcon} title="No" highlighted="photo." detail="The poster shared a description only." action="Read post" onAction={() => detailsRef.current?.scrollTo({y:noteOffset,animated:true})} />
           </View>
         )}
         <View style={[styles.heroControls, { top: insets.top + spacing.sm }]}>
           <RoundControl
             accessibilityLabel="Go back"
             icon={ArrowLeft}
-            onPress={() => router.back()}
+            onPress={() => router.canGoBack() ? router.back() : router.replace('/search')}
           />
           {!isOwnPost ? (
             <RoundControl
@@ -198,14 +234,14 @@ export default function DetailScreen() {
             <View />
           )}
         </View>
-        <View style={styles.counter}>
+        {photoUrls.length > 1 ? <View style={styles.counter}>
           <AppText tone="inverse">
             {photoUrls.length > 0 ? photoIndex + 1 : 1}/{Math.max(photoUrls.length, 1)}
           </AppText>
-        </View>
+        </View> : null}
       </View>
 
-      <ScrollView contentContainerStyle={styles.sheetContent} style={styles.sheet}>
+      <View style={{flex:1}}><ScrollView showsVerticalScrollIndicator={false} ref={detailsRef} contentContainerStyle={styles.sheetContent} style={[styles.sheet,desktop&&{marginTop:0,borderTopWidth:0}]}>
         <View style={styles.chips}>
           <DetailChip
             icon={CategoryIcon}
@@ -214,11 +250,12 @@ export default function DetailScreen() {
           />
           {post.timeLeft ? <DetailChip icon={Clock3} label={post.timeLeft} /> : null}
           {post.urgency ? <UrgencyBadge label={post.urgency} showIcon={false} /> : null}
+          {expired?<DetailChip label="Expired" />:null}
           {post.status === 'reserved' ? <DetailChip label="Reserved" selected /> : null}
-          {post.status === 'picked_up' ? <DetailChip label="Picked up" /> : null}
+          {pickedUp ? <DetailChip label="Picked up" /> : null}
         </View>
-        <View style={styles.titleBlock}>
-          <AppText style={styles.detailTitle}>{post.title}</AppText>
+        <View onLayout={event=>setNoteOffset(event.nativeEvent.layout.y)} style={styles.titleBlock}>
+          {editing ? <TextInput accessibilityLabel="Post note" autoFocus multiline maxLength={Math.max(NOTE_LIMIT,post.title.length)} value={draft} onChangeText={setDraft} style={styles.editNote}/> : <AppText style={styles.detailTitle}>{post.title}</AppText>}
           {post.description && post.description !== post.title ? (
             <AppText style={styles.description}>{post.description}</AppText>
           ) : null}
@@ -241,12 +278,12 @@ export default function DetailScreen() {
               {post.history}
             </AppText>
           </View>
-          <View style={styles.distance}>
+          {distance ? (<View style={styles.distance}>
             <MapPin color={colors.black} size={sizes.iconSm} strokeWidth={border.width} />
             <AppText size="tiny">{distance}</AppText>
-          </View>
+          </View>) : null}
         </Pressable>
-        <View style={styles.mapSection}>
+        {distance ? (<View style={styles.mapSection}>
           <View style={styles.mapCard}>
             <DecorativeMap />
             <View style={styles.approximateArea} />
@@ -261,7 +298,7 @@ export default function DetailScreen() {
               Approximate area only. Exact locations never enter Thankfool.
             </AppText>
           </View>
-        </View>
+        </View>) : null}
       </ScrollView>
 
       <View
@@ -274,36 +311,36 @@ export default function DetailScreen() {
           <AppText size="small" style={styles.comingSoon}>
             {chatError}
           </AppText>
-        ) : comingSoon ? (
-          <AppText size="small" style={styles.comingSoon}>
-            Coming soon
-          </AppText>
         ) : null}
         <View style={styles.actions}>
-          {!isOwnPost ? (
+          {canManage ? <>
+          <Button style={styles.messageButton} disabled={saving || postingBlocked || (editing && !draft.trim())} disabledReason={postingBlocked?"Posting is restricted on this account.":editing && !draft.trim() ? 'Enter a note to save.' : undefined} icon={Pencil} label={saving?'Saving…':editing?'Save':'Edit'} onPress={()=>{if(editing) void changePost(false);else {setDraft(post.title);setEditing(true);detailsRef.current?.scrollTo({y:0});}}}/>
+          <Button style={styles.messageButton} variant="white" disabled={saving} label={editing?'Cancel':'Remove'} onPress={()=>editing?setEditing(false):setRemoving(true)}/>
+          </> : !isOwnPost ? (
             <Button
-              icon={MessageCircle}
+              variant={pickedUp ? 'white' : 'yellow'} icon={MessageCircle}
               label={
                 openingChat
                   ? 'Opening…'
-                  : post.firstName === 'Name not added'
+                  : pickedUp ? 'Message anyway' : post.kind === 'need' ? 'Offer to help' : post.firstName === 'Name not added'
                     ? 'Message'
                     : `Message ${post.firstName}`
               }
-              disabled={postingBlocked || openingChat}
+              disabled={postingBlocked || openingChat} disabledReason={postingBlocked?"Messaging is restricted on this account.":undefined}
               onPress={() => void openChat()}
               style={styles.messageButton}
             />
           ) : null}
-          <Pressable
+          {!isOwnPost && <Pressable
             accessibilityLabel="Share"
-            onPress={() => setComingSoon(true)}
+            onPress={()=>setChatError("Coming soon")}
             style={({ pressed }) => [styles.share, pressed && styles.pressed]}
           >
             <Share color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
-          </Pressable>
+          </Pressable>}
         </View>
       </View>
+      </View><ConfirmSheet destructive open={removing} icon={Trash2} title="Remove this post?" detail="This post will expire immediately and disappear from Nearby." action="Remove post" cancelLabel="Cancel" pending={saving} onClose={()=>setRemoving(false)} onConfirm={()=>void changePost(true)}/>
     </View>
   );
 }
@@ -348,6 +385,8 @@ function DetailChip({
 }
 
 const styles = StyleSheet.create({
+  desktop:{flexDirection:"row"}, desktopHero:{width:"50%",height:"100%"},
+  editNote:{ minHeight:90,padding:spacing.sm, borderWidth:border.width,borderRadius:radius.md,borderColor:colors.black,color:colors.black,fontSize:18 },
   readOnly: { padding: 20, gap: spacing.md },
   removedImage: { width: '100%', aspectRatio: 1.2, borderRadius: radius.lg },
   removedTitle: { color: colors.error, textDecorationLine: 'line-through' },

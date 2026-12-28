@@ -45,6 +45,7 @@ import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
 type NearestWaterStripProps = {
   activePointId?: string;
+  desktop?:boolean;
   availableHeight: number;
   deviceCentered: boolean;
   error?: string;
@@ -67,11 +68,11 @@ const restHeight = sheetControlHeight + collapsedRowHeight * 3;
 const maximumRaisedHeight = 460;
 const minimumVisibleMapBand = 120;
 const adjacentRowReveal = 24;
-const navPadding = Platform.OS === 'web' ? sizes.bottomBarClearance : sizes.bottomBarFloating;
+const navPadding = spacing.sm;
 
 export function NearestWaterStrip({
   activePointId,
-  availableHeight,
+  availableHeight,desktop,
   deviceCentered,
   error,
   level,
@@ -99,7 +100,7 @@ export function NearestWaterStrip({
       ),
     [points],
   );
-  const tallHeight = Math.max(
+  const tallHeight = desktop ? availableHeight : Math.max(
     restHeight + navPadding,
     Math.min(maximumRaisedHeight + navPadding, availableHeight - minimumVisibleMapBand),
   );
@@ -145,9 +146,9 @@ export function NearestWaterStrip({
   );
 
   useEffect(() => {
-    animateSheet(level);
+    if(!desktop) animateSheet(level);
     return () => height.stopAnimation();
-  }, [animateSheet, height, level]);
+  }, [animateSheet, height, level,desktop]);
 
   useEffect(
     () => () => {
@@ -254,13 +255,13 @@ export function NearestWaterStrip({
       accessibilityLabel="Nearest water points"
       onLayout={(event) => {
         const height = event.nativeEvent.layout.height;
-        measuredHeightRef.current = height;
-        onHeightChange(height, activePointId);
+        measuredHeightRef.current = desktop ? 0:height;
+        onHeightChange(desktop ? 0:height, activePointId);
       }}
       pointerEvents="box-none"
       style={[
         styles.sheet,
-        { height },
+        {height:desktop?tallHeight:height},
         Platform.OS === 'web' && { backgroundColor: colors.glass },
       ]}
     >
@@ -270,7 +271,7 @@ export function NearestWaterStrip({
         style={StyleSheet.absoluteFill}
         tint="light"
       />
-      <Pressable
+      <Pressable disabled={desktop}
         accessibilityLabel={
           level === 'peek' ? 'Show nearest water points' : 'Resize water points sheet'
         }
@@ -279,11 +280,11 @@ export function NearestWaterStrip({
           onLevelChange(level === 'peek' ? 'rest' : level === 'rest' ? 'tall' : 'rest');
         }}
         style={styles.sheetHeader}
-        {...panResponder.panHandlers}
+        {...(!desktop && panResponder.panHandlers)}
       >
-        <View style={styles.dragArea}>
+        {!desktop && <View style={styles.dragArea}>
           <View style={styles.dragHandle} />
-        </View>
+        </View>}
         <View style={styles.countLine}>
           <AppText size="tiny" style={styles.count} tone="muted">
             {error
@@ -294,7 +295,7 @@ export function NearestWaterStrip({
                     deviceCentered ? `within ${RADIUS_KM} km` : 'in this area'
                   }`}
           </AppText>
-          {level === 'tall' ? (
+          {desktop ? null : level === 'tall' ? (
             <ChevronDown
               color={colors.muted}
               size={sizes.iconXs}

@@ -8,7 +8,7 @@ import {
 import { SourceCodePro_500Medium } from '@expo-google-fonts/source-code-pro';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, LoadingState } from '@/src/components';
@@ -38,9 +38,10 @@ export default function RootLayout() {
 }
 
 function AppStack() {
+  const {width}= useWindowDimensions();
   const { restricted, checkFailed } = useAuth();
   return (
-    <View style={[styles.container, Platform.OS === 'web' && styles.web]}>
+    <View style={[styles.container, Platform.OS === 'web' && [styles.web,width>900 && {maxWidth:1200}]]}>
       {restricted || checkFailed ? (
         <SafeAreaView edges={['top']} style={styles.banner}>
           <AppText accessibilityRole="alert" size="small" style={styles.notice}>

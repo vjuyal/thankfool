@@ -167,3 +167,11 @@ export async function getMyPosts(): Promise<MyPost[]> {
     createdAt: post.created_at,
   }));
 }
+
+
+// Expire the listing without deleting existing conversations or moderation history.
+export async function updateOwnPost(id: string, note: string | null) {
+  if (!(await currentSession())) throw new Error('Sign in to manage your posts.');
+  const {error}=await supabase.rpc('manage_own_post',{post_id:id,new_note:note});
+  if (error) throw error;
+}

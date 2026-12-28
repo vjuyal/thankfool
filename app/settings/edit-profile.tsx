@@ -107,7 +107,7 @@ function EditProfileScreenContent() {
           </View>
         ) : null}
         {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
-        <Button disabled={!profile || saving || !name.trim()} icon={Check} label={saving ? 'Saving…' : returnTo ? 'Continue' : 'Save'} onPress={() => void save()} />
+        <Button disabled={!profile || saving || !name.trim()} disabledReason={!name.trim() ? "Enter your name." : undefined} icon={Check} label={saving ? 'Saving…' : returnTo ? 'Continue' : 'Save'} onPress={() => void save()} />
       </View>
     </Screen>
   );

@@ -8,37 +8,29 @@ import {
   AppText,
   Button,
   ConfirmSheet,
+  ErrorState,
   LoadingState,
   NearbyMap,
   PageHeader,
   Screen,
   WaterPointForm,
 } from '@/src/components';
-import { SessionRequired } from '@/src/components/SessionRequired';
 import { useAuth } from '@/src/lib/auth';
 import { WaterPoint } from '@/src/lib/types';
 import { formatSupabaseDiagnostic } from '@/src/lib/water-availability';
 import {
   OwnedWaterPoint,
   WaterPointDraft,
-  getMyWaterPoint,
+  getWaterPoint,
   removeWaterPoint,
   updateWaterPoint,
 } from '@/src/lib/water-points';
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
-export default function OwnWaterPointScreen() {
-  return (
-    <SessionRequired>
-      <OwnWaterPointScreenContent />
-    </SessionRequired>
-  );
-}
-
-function OwnWaterPointScreenContent() {
-  const { postingBlocked } = useAuth();
+export default function WaterPointScreen() {
+  const { session,loading:restoring, postingBlocked } = useAuth();
   const params = useLocalSearchParams<{ created?: string; id: string }>();
-  const [point, setPoint] = useState<OwnedWaterPoint>();
+  const [point, setPoint] = useState<OwnedWaterPoint & { ownerId: string }>();
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -52,10 +44,14 @@ function OwnWaterPointScreenContent() {
   const [error, setError] = useState<string>();
 
   const load = useCallback(async () => {
+    if (restoring || !params.id) return;
     setLoading(true);
+    setPoint(undefined);
+    setEditing(false);
+    setConfirmRemove(false);
     setError(undefined);
     try {
-      setPoint(await getMyWaterPoint(params.id));
+      setPoint(await getWaterPoint(params.id));
     } catch (nextError) {
       const diagnostic = formatSupabaseDiagnostic(nextError);
       if (__DEV__) console.error('[load water point]', diagnostic, nextError);
@@ -63,7 +59,7 @@ function OwnWaterPointScreenContent() {
     } finally {
       setLoading(false);
     }
-  }, [params.id]);
+  }, [params.id,restoring,session?.user.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -97,7 +93,7 @@ function OwnWaterPointScreenContent() {
   }, [point]);
 
   const save = async (draft: WaterPointDraft) => {
-    if (postingBlocked) return;
+    if (!mine || postingBlocked) return;
     setSaving(true);
     setError(undefined);
     try {
@@ -114,6 +110,7 @@ function OwnWaterPointScreenContent() {
   };
 
   const remove = async () => {
+    if (!mine) return;
     setRemoving(true);
     setError(undefined);
     try {
@@ -138,12 +135,18 @@ function OwnWaterPointScreenContent() {
     );
   }
 
+  if(!point) return <Screen>
+      <PageHeader title="Water point" />
+      <ErrorState title="Water point" highlighted="unavailable." detail="We couldn’t find this point or you don’t have access." action="Retry" onAction={() => void load()} />
+    </Screen>;
+
+  const mine = point.ownerId === session?.user.id;
   const mapPoint: WaterPoint | undefined = point
     ? {
         id: point.id,
-        ownerId: '',
+        ownerId: point.ownerId,
         ownerFirstName: '',
-        name: point.name + ' · Your water point',
+        name: mine ? point.name + ' · Your water point' : point.name,
         kind: point.kind,
         lat: point.position.lat,
         lng: point.position.lng,
@@ -179,7 +182,7 @@ function OwnWaterPointScreenContent() {
             {error}
           </AppText>
         ) : null}
-        {point && editing ? (
+        {mine && point && editing ? (
           <>
             <WaterPointForm
               initial={point}
@@ -203,7 +206,7 @@ function OwnWaterPointScreenContent() {
                 />
               </View>
               <View style={styles.copy}>
-                <AppText size="small" tone="muted">Your water point</AppText>
+                <AppText size="small" tone="muted">{mine ? 'Your water point' : 'Water point'}</AppText>
                 <AppText size="title">{point.name}</AppText>
                 <AppText tone="muted">
                   {point.kind === 'place' ? 'Place' : 'Gate'} ·{' '}
@@ -257,9 +260,10 @@ function OwnWaterPointScreenContent() {
               ) : null}
             </View>
 
+            {mine ? <>
             <Button
               icon={Pencil}
-              disabled={postingBlocked}
+              disabled={postingBlocked} disabledReason={postingBlocked?"Posting is restricted on this account.":undefined}
               label="Edit water point"
               onPress={() => setEditing(true)}
             />
@@ -272,7 +276,7 @@ function OwnWaterPointScreenContent() {
               <AppText size="label" style={styles.removeText}>
                 Remove water point
               </AppText>
-            </Pressable>
+            </Pressable></> : <Button label="View on map" onPress={() => router.replace({ pathname: '/search', params: { waterPoint: point.id } })} />}
           </>
         ) : null}
       </ScrollView>

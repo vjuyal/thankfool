@@ -1,5 +1,5 @@
 import { MapPin, X } from 'lucide-react-native';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from './AppText';
@@ -39,8 +39,9 @@ export function LocationPermissionSheet({
           onPress={onClose}
           style={styles.backdrop}
         />
-        <View
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
+        <ScrollView style={styles.frame}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
         >
           <View style={styles.handle} />
           <View style={styles.heading}>
@@ -52,7 +53,7 @@ export function LocationPermissionSheet({
                   strokeWidth={border.width}
                 />
               </View>
-              <AppText size="heading">
+              <AppText style={{flexShrink:1}} size="heading">
                 {denied ? 'Location needed' : "See what's near you"}
               </AppText>
             </View>
@@ -74,7 +75,7 @@ export function LocationPermissionSheet({
             }
             onPress={denied ? onOpenSettings : onContinue}
           />
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -90,6 +91,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
+  frame:{flexGrow:0,maxHeight:"95%", width:"100%",alignSelf:"center",maxWidth:430},
   sheet: {
     ...(Platform.OS === 'web' ? { width: '100%' as const, maxWidth: 430, alignSelf: 'center' as const } : {}),
     backgroundColor: colors.white,
@@ -113,7 +115,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  title: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
+  title: {flex:1, alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   icon: {
     alignItems: 'center',
     backgroundColor: colors.softYellow,

@@ -146,6 +146,7 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(
       const { map } = view;
       showDevice(map, handlers.current.center, handlers.current.sheetHeight ?? 0);
       const resize = () => {
+        if (!map.getContainer().isConnected) return;
         map.invalidateSize({ pan: false });
         const pending = selection.current;
         if (pending) focusPoint(pending.point, pending.height);
@@ -237,6 +238,7 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(
       }
       for (const post of posts) {
         const position = post.approximateMapPoint;
+        if (!position || post.distanceM == null) continue;
         const pin = L.marker([position.latitude, position.longitude], {
           icon: pinIcon(L, colors.yellow, post.kind === 'give' ? 'G' : 'N'),
           zIndexOffset: 2000,
@@ -249,7 +251,7 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(
         labelPin(pin, post.title, post.distanceM);
       }
       return () => {
-        pins.remove();
+        if (map.hasLayer(pins)) pins.remove();
       };
     }, [
       active,

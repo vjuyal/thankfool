@@ -1,7 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 import './leaflet.web.css';
 
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { CoarsePosition } from '@/src/lib/location';
 
@@ -9,12 +9,13 @@ type Leaflet = typeof import('leaflet');
 
 export function useLeaflet(center: CoarsePosition | undefined, zoom: number) {
   const host = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<{ L: Leaflet; map: import('leaflet').Map }>();
+  const [view, setView] = useState<{L:Leaflet; map:import('leaflet').Map}>();
   const [failed, setFailed] = useState(false);
   const lat = center?.lat;
   const lng = center?.lng;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!host.current || lat == null || lng == null) return;
+    setFailed(false);
     const element = host.current;
     let disposed = false;
     let map: import('leaflet').Map | undefined;
@@ -43,6 +44,7 @@ export function useLeaflet(center: CoarsePosition | undefined, zoom: number) {
     return () => {
       disposed = true;
       map?.remove();
+      setView(undefined);
     };
   }, [lat, lng, zoom]);
   return { host, view, failed };

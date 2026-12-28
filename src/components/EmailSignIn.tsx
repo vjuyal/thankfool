@@ -108,7 +108,7 @@ export function EmailSignIn({
           />
           <Button
             label={busy ? 'Sending…' : web ? 'Send magic link' : 'Send code'}
-            disabled={busy || !address}
+            disabled={busy || !address} disabledReason={!address ? "Enter your email address." : undefined}
             onPress={() => void sendEmail()}
           />
           <Pressable
@@ -144,7 +144,7 @@ export function EmailSignIn({
               />
               <Button
                 label={busy ? 'Checking…' : 'Verify code'}
-                disabled={busy || token.length !== 6}
+                disabled={busy || token.length !== 6} disabledReason={token.length!==6 ? "Enter all six digits." : undefined}
                 onPress={() => void verify()}
               />
             </>

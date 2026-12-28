@@ -18,8 +18,9 @@ type StateProps = {
   highlighted?: string;
   detail?: string;
   action?: string;
-  onAction?: () => void;
+  onAction: () => void;
   icon?: LucideIcon;
+  compact?: boolean;
 };
 
 export function EmptyState({
@@ -27,7 +28,7 @@ export function EmptyState({
   highlighted = 'here yet.',
   detail = 'No gives or needs nearby. Be the first.',
   action = 'Post a give',
-  onAction = () => undefined,
+  onAction,
   icon = PackageOpen,
 }: StateProps) {
   return (
@@ -47,7 +48,7 @@ export function ErrorState({
   highlighted = "didn't work.",
   detail = 'Our bad. Give it another go.',
   action = 'Retry',
-  onAction = () => undefined,
+  onAction,
   icon = TriangleAlert,
 }: StateProps) {
   return (
@@ -109,26 +110,26 @@ export function CenteredState({
   detail,
   highlighted,
   icon: Icon = PackageOpen,
+  compact,
   onAction,
   title,
-}: StateProps) {
+}: StateProps & {action:string}) {
   return (
-    <View style={styles.centered}>
-      <View style={styles.stateIcon}>
-        <Icon color={colors.black} size={40} strokeWidth={border.strong} />
+    <View style={[styles.centered, compact && styles.compact]}>
+      <View style={[styles.stateIcon, compact && styles.compactIcon]}>
+        <Icon color={colors.black} size={compact ? 24 : 40} strokeWidth={border.strong} />
       </View>
-      <AppText size="title" style={[styles.centerText, styles.headline]}>
+      <AppText size="title" style={[styles.centerText, compact ? styles.compactTitle : styles.headline]}>
         {title}{' '}
-        <AppText size="title" style={styles.highlight}>
+        <AppText size={compact ? "heading" : "title"} style={styles.highlight}>
           {highlighted}
         </AppText>
       </AppText>
       <AppText style={styles.centerText} tone="muted">
         {detail}
       </AppText>
-      {action && onAction ? (
+
         <Button label={action} onPress={onAction} style={styles.action} />
-      ) : null}
     </View>
   );
 }
@@ -136,12 +137,14 @@ export function CenteredState({
 const styles = StyleSheet.create({
   centered: {
     alignItems: 'center',
-    flex: 1,
+    flexGrow: 1, flexShrink:1,
     gap: spacing.md,
     justifyContent: 'center',
     padding: spacing.lg,
-    paddingBottom: sizes.bottomBarClearance,
   },
+  compact: { flexGrow: 0, flexShrink: 1, padding: spacing.sm, paddingBottom: spacing.sm, gap: spacing.xs },
+  compactIcon: { height: 46, width: 46 },
+  compactTitle: { fontSize: 20, lineHeight: 26 },
   stateIcon: {
     alignItems: 'center',
     backgroundColor: colors.yellow,
@@ -172,7 +175,7 @@ const styles = StyleSheet.create({
     height: sizes.cardIcon,
     width: sizes.cardIcon,
   },
-  skeletonLines: { flex: 1, gap: spacing.xs },
+  skeletonLines: { flexGrow:1, flexShrink:1, gap: spacing.xs },
   skeletonLong: {
     backgroundColor: colors.skeleton,
     borderRadius: radius.pill,

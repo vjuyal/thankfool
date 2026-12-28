@@ -2,8 +2,9 @@ import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 
 import { getDevLocationOverride } from './dev-location';
-import { CoarsePosition } from './location';
+import { CoarsePosition,getForegroundLocationStatus } from './location';
 import { currentSession } from './session';
+import { getNearbyWaterPoints } from './water';
 import { supabase } from './supabase';
 import { WaterType } from './types';
 
@@ -130,20 +131,26 @@ export async function getMyWaterPoints(): Promise<OwnedWaterPoint[]> {
   return ((data ?? []) as OwnedWaterPointRow[]).map(toOwnedWaterPoint);
 }
 
-export async function getMyWaterPoint(id: string) {
+export async function getWaterPoint(id: string) {
   const session = await currentSession();
-  if (!session) return;
+  // Guests can only access the points already available to them in discovery.
+  if (!session) {
+    if (await getForegroundLocationStatus()!=='granted') return;
+    const point=(await getNearbyWaterPoints()).find(row=>row.id===id);
+    if(!point)return;
+    return {...point, position:{lat:point.lat,lng:point.lng},kind:point.kind as WaterPointKind,waterTypes:point.waterTypes as WaterType[]};
+  }
 
   const { data, error } = await supabase
     .from('water_points')
     .select(
-      'id, name, kind, lat, lng, water_types, opens_at, closes_at, owner_notes, created_at',
+      'id, owner_id, name, kind, lat, lng, water_types, opens_at, closes_at, owner_notes, created_at',
     )
     .eq('id', id)
-    .eq('owner_id', session.user.id)
-    .single();
+    .maybeSingle();
   if (error) throw error;
-  return toOwnedWaterPoint(data as OwnedWaterPointRow);
+  if (!data) return;
+  return { ...toOwnedWaterPoint(data as OwnedWaterPointRow), ownerId: data.owner_id as string };
 }
 
 export async function updateWaterPoint(

@@ -1,14 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Camera, Clock3, Droplet, Gift, Lock, Search, X } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
   AppText,
   BottomBar,
   Button,
-  Chip,
+  Chip, CenteredState,
   EmptyState,
   LoadingState,
   LocationOffState,
@@ -60,6 +60,8 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
   const [posts, setPosts] = useState<MyPost[]>([]);
   const [waterPoints, setWaterPoints] = useState<OwnedWaterPoint[]>([]);
   const [loading, setLoading] = useState(true);
+  const noteRef = useRef<TextInput>(null);
+  const formRef=useRef<ScrollView>(null);
   const [kind, setKind] = useState<PostKind>(initialKind);
   const [category, setCategory] = useState<Category>('food');
   const [note, setNote] = useState('');
@@ -196,7 +198,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
       {locationOff ? (
         <LocationOffState onAction={() => setLocationOff(false)} />
       ) : (
-        <ScrollView
+        <ScrollView ref={formRef} style={{flex:1}}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -250,8 +252,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
                 {NOTE_LIMIT - note.length} left
               </AppText>
             </View>
-            <TextInput
-              accessibilityLabel="Post note"
+            <TextInput ref={noteRef} accessibilityLabel="Post note"
               maxLength={NOTE_LIMIT}
               multiline
               onChangeText={setNote}
@@ -274,7 +275,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
             <View style={styles.photos}>
               {photos.map((photo, index) => (
                 <View key={`${photo.uri}-${index}`} style={styles.photoWrap}>
-                  <Image source={{ uri: photo.uri }} style={styles.photo} />
+                  <Image accessibilityLabel={note.trim() || "Post photo "+(index+1)} source={{ uri: photo.uri }} style={styles.photo} />
                   <Pressable
                     accessibilityLabel={`Remove photo ${index + 1}`}
                     onPress={() =>
@@ -334,7 +335,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
           ) : null}
 
           <Button
-            disabled={postingBlocked || submitting || !note.trim()}
+            disabled={postingBlocked || submitting || !note.trim()} disabledReason={postingBlocked?'Posting is restricted on this account.':!note.trim()?'Add a short note to post.':undefined}
             icon={Gift}
             label={submitting ? 'Publishing…' : `Post ${kind}`}
             onPress={() => void submit()}
@@ -343,7 +344,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
           <View style={styles.yourPosts}>
             <AppText size="heading">Your posts</AppText>
             {posts.length === 0 ? (
-              <AppText tone="muted">Your gives and needs will appear here.</AppText>
+              <CenteredState compact title="No posts" highlighted="yet." detail="Write a short note to start sharing." action="Write a note" onAction={()=>{formRef.current?.scrollTo({y:0});noteRef.current?.focus();}} />
             ) : (
               posts.map((post) => <MyPostCard key={post.id} post={post} />)
             )}
@@ -352,7 +353,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
           <View style={styles.yourPosts}>
             <AppText size="heading">Your water points</AppText>
             {waterPoints.length === 0 ? (
-              <AppText tone="muted">Water points you add will appear here.</AppText>
+              <CenteredState compact title="No water" highlighted="points." detail="Add a drinking spot to help neighbours nearby." action="Add a water point" onAction={()=>router.push("/water/new")} />
             ) : (
               waterPoints.map((point) => (
                 <MyWaterPointCard key={point.id} point={point} />
@@ -399,7 +400,7 @@ function MyPostCard({ post }: { post: MyPost }) {
     >
       <View style={styles.postThumb}>
         {post.photoUrl ? (
-          <Image source={{ uri: post.photoUrl }} style={styles.postPhoto} />
+          <Image accessibilityLabel={post.note} source={{ uri: post.photoUrl }} style={styles.postPhoto} />
         ) : (
           <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />
         )}
@@ -417,7 +418,7 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.lg,
     padding: 20,
-    paddingBottom: sizes.bottomBarClearance,
+    paddingBottom: spacing.lg,
   },
   section: { gap: spacing.xs },
   sectionHeader: {

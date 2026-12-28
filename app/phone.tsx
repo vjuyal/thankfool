@@ -155,7 +155,7 @@ export default function PhoneScreen() {
             </AppText>
           </Pressable>
           <Button
-            disabled={saving || !phone.trim()}
+            disabled={saving || !phone.trim()} disabledReason={!phone.trim() ? "Enter a phone number." : undefined}
             icon={ArrowRight}
             label={saving ? 'Saving…' : 'Continue to selfie'}
             onPress={() => void savePhone()}

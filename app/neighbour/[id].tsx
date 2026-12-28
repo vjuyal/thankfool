@@ -3,7 +3,7 @@ import { Ban, Flag, MessageCircle, Shapes } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Avatar, Button, LoadingState, PageHeader, Screen, categoryIcons } from '@/src/components';
+import { AppText, Avatar, Button, CenteredState, ErrorState, LoadingState, PageHeader, Screen, categoryIcons } from '@/src/components';
 import { SessionRequired } from '@/src/components/SessionRequired';
 import { useAuth } from '@/src/lib/auth';
 import { getOrCreateChat } from '@/src/lib/chat';
@@ -28,7 +28,9 @@ function NeighbourProfileScreenContent() {
   const [error, setError] = useState<string>();
   const [opening, setOpening] = useState(false);
 
+  const [retry,setRetry]=useState(0);
   useEffect(() => {
+    setError(undefined);
     void Promise.all([getUserProfile(id), getUserPosts(id)])
       .then(([nextProfile, nextPosts]) => {
         setProfile(nextProfile);
@@ -37,11 +39,11 @@ function NeighbourProfileScreenContent() {
       .catch((nextError) =>
         setError(__DEV__ ? formatSupabaseDiagnostic(nextError) : 'Could not load this profile.'),
       );
-  }, [id]);
+  }, [id,retry]);
 
   if (!profile && !error) return <LoadingState />;
   if (!profile) {
-    return <Screen><PageHeader title="Profile" /><AppText style={styles.error}>{error ?? 'Profile unavailable.'}</AppText></Screen>;
+    return <Screen><PageHeader title="Profile" /><ErrorState detail="We couldn’t load this profile." onAction={()=>setRetry(n=>n+1)} /></Screen>;
   }
 
   const message = async () => {
@@ -71,7 +73,7 @@ function NeighbourProfileScreenContent() {
         </View>
         <View style={styles.section}>
           <AppText size="heading">Active posts</AppText>
-          {posts.length === 0 ? <AppText tone="muted">No active posts.</AppText> : posts.map((post) => <NeighbourPost key={post.id} post={post} />)}
+          {posts.length === 0 ? <CenteredState compact title="No active" highlighted="posts." detail="This neighbour has no open gives or needs." action="Browse nearby" onAction={()=>router.replace("/search")} /> : posts.map((post) => <NeighbourPost key={post.id} post={post} />)}
         </View>
         <View style={styles.actions}>
           {posts.length > 0 ? <Button disabled={postingBlocked || opening} icon={MessageCircle} label={opening ? 'Opening…' : 'Message'} onPress={() => void message()} /> : null}
@@ -94,7 +96,7 @@ function NeighbourPost({ post }: { post: MyPost }) {
   return (
     <Pressable onPress={() => router.push({ pathname: '/detail/[id]', params: { id: post.id } })} style={styles.post}>
       <View style={styles.postImage}>
-        {post.photoUrl ? <Image source={{ uri: post.photoUrl }} style={StyleSheet.absoluteFill} /> : <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />}
+        {post.photoUrl ? <Image accessibilityLabel={post.note} source={{ uri: post.photoUrl }} style={StyleSheet.absoluteFill} /> : <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />}
       </View>
       <View style={styles.grow}>
         <AppText size="input" numberOfLines={2}>{post.note}</AppText>

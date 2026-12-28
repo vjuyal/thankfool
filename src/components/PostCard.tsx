@@ -30,7 +30,7 @@ export const categoryIcons: Record<NearbyPost['category'], LucideIcon> = {
 
 export function PostCard({ post }: { post: NearbyPost }) {
   const Icon = categoryIcons[post.category];
-  const distance = formatDistance(post.distanceM);
+  const distance = post.distanceM == null ? undefined : formatDistance(post.distanceM);
   const open = () => router.push({ pathname: '/detail/[id]', params: { id: post.id } });
   const report = (event: GestureResponderEvent) => {
     event.stopPropagation();
@@ -56,7 +56,7 @@ export function PostCard({ post }: { post: NearbyPost }) {
           {post.photoUrl ? (
             <Image
               resizeMode="cover"
-              source={{ uri: post.photoUrl }}
+              accessibilityLabel={post.title} source={{ uri: post.photoUrl }}
               style={styles.featuredImage}
             />
           ) : (
@@ -92,9 +92,9 @@ export function PostCard({ post }: { post: NearbyPost }) {
               {post.firstName} · {post.detail}
             </AppText>
             <View style={styles.tags}>
-              <View style={[styles.tag, styles.distance]}>
+              {distance ? (<View style={[styles.tag, styles.distance]}>
                 <AppText size="tiny">{distance}</AppText>
-              </View>
+              </View>) : null}
             </View>
           </View>
         </View>
@@ -109,7 +109,7 @@ export function PostCard({ post }: { post: NearbyPost }) {
     >
       <View style={styles.thumbnailWrap}>
         {post.photoUrl ? (
-          <Image source={{ uri: post.photoUrl }} style={styles.thumbnail} />
+          <Image accessibilityLabel={post.title} source={{ uri: post.photoUrl }} style={styles.thumbnail} />
         ) : (
           <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />
         )}
@@ -128,9 +128,9 @@ export function PostCard({ post }: { post: NearbyPost }) {
                 : post.category.charAt(0).toUpperCase() + post.category.slice(1)}
             </AppText>
           </View>
-          <View style={[styles.tag, styles.distance]}>
+          {distance ? (<View style={[styles.tag, styles.distance]}>
             <AppText size="tiny">{distance}</AppText>
-          </View>
+          </View>) : null}
         </View>
       </View>
       <Pressable

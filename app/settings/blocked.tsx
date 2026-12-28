@@ -1,8 +1,8 @@
-import { useFocusEffect } from 'expo-router';
+import { router,useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Avatar, LoadingState, PageHeader, Screen } from '@/src/components';
+import { AppText, Avatar, CenteredState, ErrorState, LoadingState, PageHeader, Screen } from '@/src/components';
 import { SessionRequired } from '@/src/components/SessionRequired';
 import { BlockedPerson, getBlockedPeople, unblockUser } from '@/src/lib/safety';
 import { formatSupabaseDiagnostic } from '@/src/lib/water-availability';
@@ -56,8 +56,8 @@ function BlockedPeopleScreenContent() {
         <AppText tone="muted">
           People you have blocked. They cannot see your posts and you cannot see theirs.
         </AppText>
-        {loading ? <LoadingState /> : people.length === 0 ? (
-          <AppText>You have not blocked anyone.</AppText>
+        {loading ? <LoadingState /> : error && !people.length ? <ErrorState onAction={()=>void load()} detail="We couldn’t load the blocked list."/> : people.length === 0 ? (
+          <CenteredState title="No one" highlighted="blocked." detail="You can manage blocked neighbours here." action="Back to settings" onAction={()=>router.replace("/settings")} />
         ) : (
           <View style={styles.list}>
             {people.map((person) => (
@@ -76,14 +76,14 @@ function BlockedPeopleScreenContent() {
             ))}
           </View>
         )}
-        {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
+        {error && people.length ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, padding: 20 },
+  content: {flexGrow:1, gap: spacing.lg, padding: 20 },
   list: { borderTopColor: colors.outlineVariant, borderTopWidth: border.width },
   row: {
     alignItems: 'center',

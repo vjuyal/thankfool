@@ -7,7 +7,7 @@ import {
   AppText,
   Avatar,
   BottomBar,
-  CenteredState,
+  CenteredState, ErrorState,
   DevAccountSwitcher,
   LoadingState,
   Screen,
@@ -31,7 +31,7 @@ export default function ProfileScreen() {
       <View style={styles.header}>
         <AppText size="display">You</AppText>
       </View>
-      <ScrollView contentContainerStyle={[styles.content, styles.guest]}>
+      <ScrollView style={{flex:1}} contentContainerStyle={[styles.content, styles.guest]}>
         <CenteredState
           icon={ShieldCheck}
           title="You're"
@@ -48,6 +48,7 @@ export default function ProfileScreen() {
 }
 
 function MemberProfile({ userId }: { userId: string }) {
+  const [retry,setRetry]=useState(0);
   const [adminUserId, setAdminUserId] = useState<string>();
   const [profile, setProfile] = useState<UserProfile>();
   const [posts, setPosts] = useState<MyPost[]>([]);
@@ -83,14 +84,14 @@ function MemberProfile({ userId }: { userId: string }) {
       return () => {
         active = false;
       };
-    }, [userId]),
+    }, [userId,retry]),
   );
 
   if (loading || !profile) {
     return (
       <Screen>
         <View style={styles.header}><AppText size="display">You</AppText></View>
-        {error ? <AppText style={styles.error}>{error}</AppText> : <LoadingState />}
+        {error ? <ErrorState detail={error} onAction={()=>setRetry(n=>n+1)} /> : <LoadingState />}
         <BottomBar active="profile" />
       </Screen>
     );
@@ -116,7 +117,7 @@ function MemberProfile({ userId }: { userId: string }) {
           <Settings color={colors.black} size={sizes.iconMd} strokeWidth={border.width} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{flex:1}} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.identity}>
           <Avatar
             firstName={profile.firstName}
@@ -167,7 +168,7 @@ function MemberProfile({ userId }: { userId: string }) {
         <View style={styles.section}>
           <AppText size="heading">Your posts</AppText>
           {posts.length === 0 ? (
-            <AppText tone="muted">Your gives and needs will appear here.</AppText>
+            <CenteredState compact title="No posts" highlighted="yet." detail="Share something with your neighbours." action="Create post" onAction={() => router.push('/post')} />
           ) : (
             posts.map((post) => <ProfilePost key={post.id} post={post} />)
           )}
@@ -198,7 +199,7 @@ function ProfilePost({ post }: { post: MyPost }) {
     >
       <View style={styles.postImage}>
         {post.photoUrl ? (
-          <Image source={{ uri: post.photoUrl }} style={StyleSheet.absoluteFill} />
+          <Image accessibilityLabel={post.note} source={{ uri: post.photoUrl }} style={StyleSheet.absoluteFill} />
         ) : (
           <Icon color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />
         )}
@@ -222,7 +223,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 20,
   },
-  content: { gap: spacing.lg, padding: 20, paddingBottom: sizes.bottomBarClearance + spacing.lg },
+  content: { gap: spacing.lg, padding: 20, paddingBottom: spacing.lg },
   identity: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   identityCopy: { flex: 1, gap: spacing.xxs },
   iconButton: {
