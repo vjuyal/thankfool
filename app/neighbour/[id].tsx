@@ -66,7 +66,7 @@ function NeighbourProfileScreenContent() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.identity}>
           <Avatar firstName={profile.firstName} photoUrl={profile.photoUrl} size="large" verified={profile.verified} />
-          <AppText size="title">{profile.firstName}</AppText>
+          <AppText size="title">{profile.firstName || 'Profile unfinished'}</AppText>
           <AppText tone="muted">{profile.giveCount} {profile.giveCount === 1 ? 'give' : 'gives'}</AppText>
         </View>
         <View style={styles.section}>
@@ -78,10 +78,10 @@ function NeighbourProfileScreenContent() {
           <Button
             icon={Flag}
             label="Report"
-            onPress={() => router.push({ pathname: '/report', params: { targetType: 'user', targetId: profile.id, targetName: profile.firstName, targetOwnerId: profile.id, ownerName: profile.firstName } })}
+            onPress={() => router.push({ pathname: '/report', params: { targetType: 'user', targetId: profile.id, targetName: profile.firstName || 'Neighbour', targetOwnerId: profile.id, ownerName: profile.firstName || 'Neighbour' } })}
             variant="white"
           />
-          <Button icon={Ban} label={'Block ' + profile.firstName} onPress={() => router.push({ pathname: '/block', params: { userId: profile.id, name: profile.firstName } })} variant="white" />
+          <Button icon={Ban} label={'Block ' + (profile.firstName || 'this neighbour')} onPress={() => router.push({ pathname: '/block', params: { userId: profile.id, name: profile.firstName || 'this neighbour' } })} variant="white" />
         </View>
         {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
       </ScrollView>

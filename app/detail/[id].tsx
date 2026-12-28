@@ -3,10 +3,10 @@ import {
   ArrowLeft,
   Clock3,
   Flag,
+  type LucideIcon,
   MapPin,
   MessageCircle,
   Share,
-  Utensils,
 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import {
@@ -37,6 +37,7 @@ import { formatDistance } from '@/src/lib/format';
 import { RemovedPost, getNearbyPost } from '@/src/lib/nearby';
 import { requireVerification } from '@/src/lib/onboarding';
 import { removalMessage } from '@/src/lib/report-reasons';
+import { getUserProfile } from '@/src/lib/safety';
 import { NearbyPost } from '@/src/lib/types';
 import { border, colors, layout, radius, sizes, spacing } from '@/src/theme';
 
@@ -45,6 +46,7 @@ export default function DetailScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const width = Platform.OS === 'web' ? Math.min(windowWidth, 430) : windowWidth;
+  const [verifiedPoster, setVerifiedPoster] = useState<string>();
   const [post, setPost] = useState<NearbyPost>();
   const [photoIndex, setPhotoIndex] = useState(0);
   const [comingSoon, setComingSoon] = useState(false);
@@ -60,13 +62,23 @@ export default function DetailScreen() {
       let active = true;
       setUnavailable(false);
       setPost(undefined);
+      setVerifiedPoster(undefined);
       setRemoved(undefined);
       void getNearbyPost(id)
         .then((result) => {
           if (!active) return;
           if (!result) setUnavailable(true);
           else if ('removed' in result) setRemoved(result);
-          else setPost(result);
+          else {
+            setPost(result);
+            if (session?.user.id) {
+              void getUserProfile(result.userId)
+                .then((profile) => {
+                  if (active && profile?.verified) setVerifiedPoster(profile.id);
+                })
+                .catch(() => undefined);
+            }
+          }
         })
         .catch(() => {
           if (active) setUnavailable(true);
@@ -74,7 +86,7 @@ export default function DetailScreen() {
       return () => {
         active = false;
       };
-    }, [id]),
+    }, [id, session?.user.id]),
   );
 
   if (unavailable)
@@ -107,6 +119,7 @@ export default function DetailScreen() {
   if (!post) return <LoadingState />;
   const distance = formatDistance(post.distanceM);
   const CategoryIcon = categoryIcons[post.category];
+  const isOwnPost = post.userId === session?.user.id;
   const photoUrls = post.photoUrls?.length
     ? post.photoUrls
     : post.photoUrl
@@ -114,7 +127,7 @@ export default function DetailScreen() {
       : [];
 
   const openChat = async () => {
-    if (postingBlocked) return;
+    if (postingBlocked || isOwnPost) return;
     if (!(await requireVerification(`/detail/${post.id}`))) return;
     setOpeningChat(true);
     setChatError(undefined);
@@ -164,7 +177,7 @@ export default function DetailScreen() {
             icon={ArrowLeft}
             onPress={() => router.back()}
           />
-          {post.userId !== session?.user.id ? (
+          {!isOwnPost ? (
             <RoundControl
               accessibilityLabel="Report post"
               icon={Flag}
@@ -195,7 +208,7 @@ export default function DetailScreen() {
       <ScrollView contentContainerStyle={styles.sheetContent} style={styles.sheet}>
         <View style={styles.chips}>
           <DetailChip
-            icon={Utensils}
+            icon={CategoryIcon}
             label={post.category.charAt(0).toUpperCase() + post.category.slice(1)}
             selected
           />
@@ -212,13 +225,16 @@ export default function DetailScreen() {
         </View>
         <View style={styles.divider} />
         <Pressable
-          disabled={post.userId === session?.user.id}
+          disabled={isOwnPost}
           onPress={() =>
             router.push({ pathname: '/neighbour/[id]', params: { id: post.userId } })
           }
           style={({ pressed }) => [styles.poster, pressed && styles.pressed]}
         >
-          <Avatar firstName={post.firstName} verified />
+          <Avatar
+            firstName={post.firstName}
+            verified={!!verifiedPoster && verifiedPoster === post.userId}
+          />
           <View style={styles.posterCopy}>
             <AppText size="heading">{post.firstName}</AppText>
             <AppText size="small" tone="muted">
@@ -264,13 +280,21 @@ export default function DetailScreen() {
           </AppText>
         ) : null}
         <View style={styles.actions}>
-          <Button
-            icon={MessageCircle}
-            label={openingChat ? 'Opening…' : `Message ${post.firstName}`}
-            disabled={postingBlocked || openingChat}
-            onPress={() => void openChat()}
-            style={styles.messageButton}
-          />
+          {!isOwnPost ? (
+            <Button
+              icon={MessageCircle}
+              label={
+                openingChat
+                  ? 'Opening…'
+                  : post.firstName === 'Name not added'
+                    ? 'Message'
+                    : `Message ${post.firstName}`
+              }
+              disabled={postingBlocked || openingChat}
+              onPress={() => void openChat()}
+              style={styles.messageButton}
+            />
+          ) : null}
           <Pressable
             accessibilityLabel="Share"
             onPress={() => setComingSoon(true)}
@@ -309,7 +333,7 @@ function DetailChip({
   label,
   selected,
 }: {
-  icon?: typeof Utensils;
+  icon?: LucideIcon;
   label: string;
   selected?: boolean;
 }) {

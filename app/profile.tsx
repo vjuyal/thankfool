@@ -125,15 +125,15 @@ function MemberProfile({ userId }: { userId: string }) {
             verified={profile.verified}
           />
           <View style={styles.identityCopy}>
-            <AppText size="heading">{profile.firstName}</AppText>
-            <AppText tone="muted">Neighbour since {memberSince}</AppText>
+            <AppText size="heading">{profile.firstName || 'Profile unfinished'}</AppText>
+            <AppText tone="muted">{profile.firstName ? `Neighbour since ${memberSince}` : 'Add your first name'}</AppText>
           </View>
           <Pressable
-            accessibilityLabel="Edit profile"
+            accessibilityLabel={profile.firstName ? "Edit profile" : "Add your first name"}
             onPress={() => router.push('/settings/edit-profile')}
             style={({ pressed }) => [styles.edit, pressed && styles.pressed]}
           >
-            <AppText size="small">Edit</AppText>
+            <AppText size="small">{profile.firstName ? 'Edit' : 'Add name'}</AppText>
           </Pressable>
         </View>
 

@@ -342,6 +342,7 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function Ne
     ? waterPoints.map((point) => ({
         coordinates: { latitude: point.lat, longitude: point.lng },
         id: `${waterMarkerPrefix}${point.id}`,
+        title: point.name,
         systemImage: point.viewerConfirmed ? 'checkmark' : 'drop.fill',
         tintColor: colors.waterMarkerTint,
       }))

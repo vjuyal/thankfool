@@ -43,7 +43,7 @@ export type ReportTargetType = 'post' | 'water_point' | 'user';
 function toProfile(row: ProfileRow): UserProfile {
   return {
     id: row.id,
-    firstName: row.first_name ?? 'Neighbor',
+    firstName: row.first_name?.trim() ?? '',
     photoUrl: row.photo_url ?? undefined,
     verified: row.verified,
     createdAt: row.created_at,
@@ -111,10 +111,10 @@ export async function saveProfile(firstName: string, photo?: ImagePickerAsset) {
   const name = firstName.trim();
   if (!name) throw new Error('Add your first name.');
   const session = await currentSession();
-  if (!session) return;
+  if (!session) throw new Error('Sign in to edit your profile.');
 
   const current = await getMyProfile();
-  if (!current) return;
+  if (!current) throw new Error('Could not load your profile.');
   let photoUrl = current.photoUrl;
   let uploadedPath: string | undefined;
 
@@ -182,7 +182,7 @@ export async function getBlockedPeople(): Promise<BlockedPerson[]> {
   if (error) throw error;
   return ((data ?? []) as BlockedPersonRow[]).map((person) => ({
     id: person.id,
-    firstName: person.first_name ?? 'Neighbor',
+    firstName: person.first_name?.trim() || 'Name not added',
     photoUrl: person.photo_url ?? undefined,
     blockedAt: person.blocked_at,
   }));

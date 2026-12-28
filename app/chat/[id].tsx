@@ -20,6 +20,7 @@ import {
   ChatDetails,
   ChatMessage,
   ChatPickupState,
+  chatSystemText,
   confirmPickup,
   getChatDetails,
   getChatPickupState,
@@ -121,6 +122,7 @@ function ChatScreenContent() {
     }
   };
 
+  const isNeed = pickup?.postKind === 'need';
   const reserve = async () => {
     setActionBusy(true);
     setError(undefined);
@@ -128,7 +130,7 @@ function ChatScreenContent() {
       await reservePost(id);
       setPickup(await getChatPickupState(id));
     } catch {
-      setError('Could not reserve this give. Try again.');
+      setError(isNeed ? 'Could not accept this offer. Try again.' : 'Could not reserve this give. Try again.');
     } finally {
       setActionBusy(false);
     }
@@ -141,14 +143,19 @@ function ChatScreenContent() {
       await confirmPickup(id);
       setPickup(await getChatPickupState(id));
     } catch {
-      setError('Could not confirm pickup. Try again.');
+      setError(isNeed ? 'Could not confirm the help. Try again.' : 'Could not confirm pickup. Try again.');
     } finally {
       setActionBusy(false);
     }
   };
 
+  const offer = () => {
+    setBody(current => current.trim() ? current : 'I can help with this.');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   const sayThanks = () => {
-    setBody('Thank you!');
+    setBody(current => current.trim() ? current : isNeed ? 'Thank you for helping!' : 'Thank you!');
     requestAnimationFrame(() => inputRef.current?.focus());
   };
 
@@ -195,7 +202,7 @@ function ChatScreenContent() {
               return (
                 <View style={styles.systemMessage}>
                   <AppText size="small" style={styles.systemMessageText} tone="muted">
-                    {item.body}
+                    {chatSystemText(item.body, pickup)}
                   </AppText>
                 </View>
               );
@@ -221,6 +228,7 @@ function ChatScreenContent() {
             blocked={postingBlocked}
             busy={actionBusy}
             onConfirm={() => void confirm()}
+            onOffer={offer}
             onReserve={() => void reserve()}
             onThanks={sayThanks}
             state={pickup}
@@ -261,6 +269,7 @@ function PickupBar({
   blocked,
   busy,
   onConfirm,
+  onOffer,
   onReserve,
   onThanks,
   state,
@@ -268,27 +277,42 @@ function PickupBar({
   blocked: boolean;
   busy: boolean;
   onConfirm: () => void;
+  onOffer: () => void;
   onReserve: () => void;
   onThanks: () => void;
   state: ChatPickupState;
 }) {
-  const isGiver = state.viewerRole === 'giver';
-  let label = 'This give is open.';
+  const isOwner = state.viewerRole === 'giver';
+  const need = state.postKind === 'need';
+  const name = state.claimerFirstName;
+  let label: string;
   let action: { label: string; onPress: () => void } | undefined;
 
   if (state.postStatus === 'open') {
-    label = isGiver ? `Reserve for ${state.claimerFirstName}` : 'Waiting for the giver.';
-    if (isGiver) action = { label: 'Reserve', onPress: onReserve };
+    if (need) {
+      label = isOwner ? `Can ${name} help?` : 'Can you help with this?';
+      action = isOwner
+        ? { label: 'Accept help', onPress: onReserve }
+        : { label: 'I can help', onPress: onOffer };
+    } else {
+      label = isOwner ? `Reserve for ${name}` : 'Waiting for the giver.';
+      if (isOwner) action = { label: 'Reserve', onPress: onReserve };
+    }
   } else if (state.postStatus === 'reserved') {
-    label = isGiver
-      ? `Reserved for ${state.claimerFirstName}`
-      : 'Reserved for you';
-    if (isGiver) action = { label: 'Confirm pickup', onPress: onConfirm };
+    if (need) {
+      label = isOwner ? `${name} is helping you.` : 'You’re helping with this.';
+      if (isOwner && state.pickupStatus) action = { label: 'Confirm help', onPress: onConfirm };
+    } else {
+      label = isOwner ? `Reserved for ${name}` : 'Reserved for you';
+      if (isOwner && state.pickupStatus) action = { label: 'Confirm pickup', onPress: onConfirm };
+    }
+    if (!state.pickupStatus) label = need ? 'Someone else is helping.' : 'Reserved for someone else.';
   } else if (state.postStatus === 'picked_up') {
-    label = 'Marked as picked up';
-    if (!isGiver) action = { label: 'Say thanks', onPress: onThanks };
+    label = need ? 'Help confirmed.' : 'Marked as picked up';
+    const canThank = need ? isOwner : !isOwner;
+    if (state.pickupStatus && canThank) action = { label: 'Say thanks', onPress: onThanks };
   } else {
-    label = 'This give has expired.';
+    label = need ? 'This request has expired.' : 'This give has expired.';
   }
 
   return (

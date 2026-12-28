@@ -143,7 +143,7 @@ function OwnWaterPointScreenContent() {
         id: point.id,
         ownerId: '',
         ownerFirstName: '',
-        name: point.name,
+        name: point.name + ' · Your water point',
         kind: point.kind,
         lat: point.position.lat,
         lng: point.position.lng,
@@ -203,6 +203,7 @@ function OwnWaterPointScreenContent() {
                 />
               </View>
               <View style={styles.copy}>
+                <AppText size="small" tone="muted">Your water point</AppText>
                 <AppText size="title">{point.name}</AppText>
                 <AppText tone="muted">
                   {point.kind === 'place' ? 'Place' : 'Gate'} ·{' '}
@@ -216,7 +217,7 @@ function OwnWaterPointScreenContent() {
                 HOURS
               </AppText>
               <AppText>
-                {point.opensAt && point.closesAt
+                {point.kind === 'gate' ? 'Ask first' : point.opensAt && point.closesAt
                   ? `${point.opensAt.slice(0, 5)}–${point.closesAt.slice(0, 5)}`
                   : 'Always open'}
               </AppText>

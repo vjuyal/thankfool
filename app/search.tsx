@@ -330,12 +330,7 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
                   value={search}
                 />
               </View>
-              <ScrollView
-                contentContainerStyle={styles.chips}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.chipScroll}
-              >
+              <View style={styles.chips}>
                 <Chip
                   icon={Grid2X2}
                   label="All"
@@ -353,7 +348,7 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
                     strongSelected
                   />
                 ))}
-              </ScrollView>
+              </View>
             </>
           ) : null}
         </View>
@@ -487,12 +482,10 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     height: layout.full,
   },
-  chipScroll: { flexGrow: 0, height: sizes.categoryChip },
   chips: {
-    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.xs,
-    height: sizes.categoryChip,
-    paddingRight: 24,
   },
   results: { flex: 1, position: 'relative' },
   waterResults: {

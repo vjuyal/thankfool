@@ -1,6 +1,6 @@
-import { Clock3, Droplet, Home, MapPin, Store } from 'lucide-react-native';
+import { Droplet, Home, MapPin, Store } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -16,6 +16,13 @@ import {
   waterPointTypes,
 } from '@/src/lib/water-points';
 import { border, colors, radius, spacing, typography } from '@/src/theme';
+
+const noteFields = [
+  { label: 'Where to find the tap', example: 'Beside the side gate' },
+  { label: 'What to bring', example: 'Bring your own bottle' },
+  { label: 'How to get water', example: 'Turn the handle to the left' },
+  { label: 'Additional information', example: 'Please leave the gate closed' },
+];
 
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -39,15 +46,14 @@ export function WaterPointForm({
   const [waterTypes, setWaterTypes] = useState<WaterType[]>(
     initial?.waterTypes ?? [],
   );
-  const [alwaysOpen, setAlwaysOpen] = useState(
-    initial?.kind === 'gate' || (!initial?.opensAt && !initial?.closesAt),
-  );
-  const [opensAt, setOpensAt] = useState(initial?.opensAt ?? '08:00');
-  const [closesAt, setClosesAt] = useState(initial?.closesAt ?? '18:00');
+  const [useHours, setUseHours] = useState(Boolean(initial?.opensAt && initial?.closesAt));
+  const [opensAt, setOpensAt] = useState(initial?.opensAt?.slice(0, 5) ?? '08:00');
+  const [closesAt, setClosesAt] = useState(initial?.closesAt?.slice(0, 5) ?? '18:00');
   const [notes, setNotes] = useState<string[]>(() => [
     initial?.ownerNotes?.[0] ?? '',
     initial?.ownerNotes?.[1] ?? '',
     initial?.ownerNotes?.[2] ?? '',
+    ...(initial?.ownerNotes?.slice(3, noteFields.length) ?? []),
   ]);
   const [position, setPosition] = useState<CoarsePosition | undefined>(
     initial?.position,
@@ -112,9 +118,13 @@ export function WaterPointForm({
       setError('Move the map to set the water point location.');
       return;
     }
-    const usesHours = kind === 'place' && !alwaysOpen;
+    const usesHours = kind === 'place' && useHours;
     if (usesHours && (!timePattern.test(opensAt) || !timePattern.test(closesAt))) {
       setError('Enter opening and closing times as 24-hour HH:MM.');
+      return;
+    }
+    if (usesHours && opensAt === closesAt) {
+      setError('Choose different times or turn off opening hours for 24-hour access.');
       return;
     }
 
@@ -162,10 +172,7 @@ export function WaterPointForm({
           <Chip
             icon={Home}
             label="Gate"
-            onPress={() => {
-              setKind('gate');
-              setAlwaysOpen(true);
-            }}
+            onPress={() => setKind('gate')}
             selected={kind === 'gate'}
             strongSelected
           />
@@ -194,16 +201,17 @@ export function WaterPointForm({
         <AppText size="small" tone="muted">
           HOURS
         </AppText>
-        <Chip
-          icon={Clock3}
-          label={kind === 'gate' ? 'No opening hours for a gate' : 'Always open'}
-          onPress={() => {
-            if (kind === 'place') setAlwaysOpen((current) => !current);
-          }}
-          selected={alwaysOpen}
-          strongSelected
-        />
-        {kind === 'place' && !alwaysOpen ? (
+        {kind === 'place' ? (
+          <View style={styles.hoursToggle}>
+            <AppText style={styles.switchLabel}>Set opening and closing times</AppText>
+            <Switch accessibilityLabel="Set opening and closing times"
+              value={useHours} onValueChange={setUseHours}
+              trackColor={{ false: colors.outlineVariant, true: colors.yellow }}
+              thumbColor={colors.white} />
+          </View>
+        ) : <AppText tone="muted">Neighbours ask before visiting a gate.</AppText>}
+        {kind === 'place' && !useHours ? <AppText size="small" tone="muted">Open 24 hours</AppText> : null}
+        {kind === 'place' && useHours ? (
           <View style={styles.timeRow}>
             <View style={styles.timeField}>
               <AppText size="tiny" tone="muted">
@@ -244,20 +252,18 @@ export function WaterPointForm({
           NOTES · OPTIONAL
         </AppText>
         {notes.map((note, index) => (
-          <TextInput
-            accessibilityLabel={`Owner note ${index + 1}`}
-            key={index}
-            maxLength={100}
-            onChangeText={(value) => updateNote(index, value)}
-            placeholder={
-              index === 0
-                ? 'For example: use the side gate'
-                : `Short note ${index + 1}`
-            }
-            placeholderTextColor={colors.muted}
-            style={styles.input}
-            value={note}
-          />
+          <View key={index} style={styles.noteField}>
+            <AppText size="small">{noteFields[index].label}</AppText>
+            <TextInput
+              accessibilityLabel={noteFields[index].label}
+              maxLength={100}
+              onChangeText={(value) => updateNote(index, value)}
+              placeholder={noteFields[index].example}
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              value={note}
+            />
+          </View>
         ))}
       </View>
 
@@ -318,6 +324,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
+  hoursToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  switchLabel: { flex: 1 },
+  noteField: { gap: spacing.xxs },
   timeRow: { flexDirection: 'row', gap: spacing.sm },
   timeField: { flex: 1, gap: spacing.xxs },
   locationHeading: {

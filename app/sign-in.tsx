@@ -17,7 +17,7 @@ import { AppText } from '@/src/components';
 import { EmailSignIn } from '@/src/components/EmailSignIn';
 import { useAuth } from '@/src/lib/auth';
 import { devToolsEnabled } from '@/src/lib/dev-tools';
-import { completeWelcome, signInDestination } from '@/src/lib/onboarding';
+import { finishSignIn, signInDestination } from '@/src/lib/onboarding';
 import { supabase } from '@/src/lib/supabase';
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
@@ -63,9 +63,7 @@ export default function SignInSheet() {
   useEffect(() => {
     if (loading || !session || finishing.current) return;
     finishing.current = true;
-    void completeWelcome()
-      .catch(() => undefined)
-      .then(() => router.replace(returnTo));
+    void finishSignIn(returnTo).catch(() => router.replace(returnTo));
   }, [loading, returnTo, session]);
 
   useEffect(() => {

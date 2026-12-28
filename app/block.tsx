@@ -18,7 +18,8 @@ export default function BlockScreen() {
 }
 
 function BlockScreenContent() {
-  const { userId, name = 'Neighbor' } = useLocalSearchParams<{ userId: string; name?: string }>();
+  const { userId, name: suppliedName } = useLocalSearchParams<{ userId: string; name?: string }>();
+  const name = suppliedName?.trim() || 'this neighbour';
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -38,7 +39,7 @@ function BlockScreenContent() {
     <Screen>
       <PageHeader title={'Block ' + name} />
       <View style={styles.content}>
-        <Avatar firstName={name} size="large" />
+        <Avatar firstName={suppliedName} size="large" />
         <AppText size="title" style={styles.center}>Block {name}?</AppText>
         <AppText style={styles.center} tone="muted">They can’t see your posts or message you. You won’t see theirs either.</AppText>
         {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}

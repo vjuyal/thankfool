@@ -33,7 +33,7 @@ function toWaterPoint(row: WaterPointRow, devicePosition: CoarsePosition): Water
   return {
     id: row.id,
     ownerId: row.owner_id,
-    ownerFirstName: row.owner_first_name ?? 'Neighbor',
+    ownerFirstName: row.owner_first_name?.trim() || 'Neighbour',
     name: row.name,
     kind: row.kind,
     lat: row.lat,
@@ -129,7 +129,8 @@ function formatTime(value: string) {
 }
 
 export function formatWaterHours(point: Pick<WaterPoint, 'opensAt' | 'closesAt'>) {
-  if (!point.opensAt || !point.closesAt) return 'not confirmed today';
+  if (!point.opensAt && !point.closesAt) return 'open 24 hours';
+  if (!point.opensAt || !point.closesAt) return 'hours unavailable';
   const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
   const opens = minutesFromTime(point.opensAt);

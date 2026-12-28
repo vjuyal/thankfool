@@ -167,7 +167,7 @@ export async function getPendingOwnedWaterAsks(): Promise<PendingWaterAsk[]> {
     waterPointId: row.water_point_id,
     gateName: row.gate_name,
     askerId: row.asker_id,
-    askerFirstName: row.asker_first_name ?? 'Neighbor',
+    askerFirstName: row.asker_first_name?.trim() || 'Neighbour',
     askedAt: row.asked_at,
     distanceM: row.distance_m ?? undefined,
     quietHours: row.quiet_hours,

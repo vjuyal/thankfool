@@ -82,6 +82,7 @@ function NewWaterPointScreenContent() {
         ) : null}
       </ScrollView>
       <ConfirmSheet
+        cancelLabel="Cancel"
         action="Put it on the map"
         detail="This puts the spot on the map so neighbours within 3 km can ask you for water. You can remove it at any time."
         icon={Droplet}

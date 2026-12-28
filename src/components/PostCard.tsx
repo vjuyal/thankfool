@@ -13,7 +13,6 @@ import {
 import { GestureResponderEvent, Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
-import { Avatar } from './Avatar';
 import { UrgencyBadge } from './UrgencyBadge';
 
 import { formatDistance } from '@/src/lib/format';
@@ -98,7 +97,6 @@ export function PostCard({ post }: { post: NearbyPost }) {
               </View>
             </View>
           </View>
-          <Avatar size="small" verified />
         </View>
       </Pressable>
     );

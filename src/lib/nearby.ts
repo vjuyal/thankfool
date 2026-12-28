@@ -33,7 +33,7 @@ function toNearbyPost(
     kind: row.kind,
     category: row.category,
     title: row.note,
-    firstName: row.first_name ?? 'Neighbor',
+    firstName: row.first_name?.trim() || 'Name not added',
     photoUrl: row.photo_url ?? undefined,
     photoUrls,
     status: row.status,

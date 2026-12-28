@@ -56,6 +56,27 @@ export function signInDestination(value?: string) {
   return value as Href & string;
 }
 
+export async function finishSignIn(returnTo: string) {
+  const session = await currentSession();
+  if (!session) return;
+  await completeWelcome().catch(() => undefined);
+  const { data, error } = await supabase
+    .from('users')
+    .select('first_name')
+    .eq('id', session.user.id)
+    .maybeSingle();
+  if (
+    !error &&
+    data &&
+    !data.first_name?.trim() &&
+    !returnTo.startsWith('/settings/edit-profile')
+  ) {
+    router.replace({ pathname: '/settings/edit-profile', params: { returnTo } });
+    return;
+  }
+  router.replace(signInDestination(returnTo));
+}
+
 export function signInRoute(returnTo: string) {
   return {
     pathname: '/sign-in' as const,

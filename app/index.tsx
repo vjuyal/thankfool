@@ -6,7 +6,7 @@ import { LoadingState } from '@/src/components';
 import { useAuth } from '@/src/lib/auth';
 import { takeEmailReturn } from '@/src/lib/email-auth';
 import {
-  completeWelcome,
+  finishSignIn,
   signInDestination,
   hasCompletedWelcome,
 } from '@/src/lib/onboarding';
@@ -30,9 +30,7 @@ export default function Index() {
       router.replace({ pathname: '/sign-in', params: { returnTo, error: 'email' } });
       return;
     }
-    void completeWelcome()
-      .catch(() => undefined)
-      .then(() => router.replace(returnTo));
+    void finishSignIn(returnTo).catch(() => router.replace(returnTo));
   }, [callback, loading, session]);
   if (loading || welcomeComplete === undefined) return <LoadingState />;
   return <Redirect href={session || welcomeComplete ? '/search' : '/welcome'} />;

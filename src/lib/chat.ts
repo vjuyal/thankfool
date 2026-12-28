@@ -2,6 +2,7 @@ import { RealtimeChannel } from '@supabase/supabase-js';
 
 import { currentSession } from './session';
 import { supabase } from './supabase';
+import type { PostKind } from './types';
 
 export type ChatDetails = {
   id: string;
@@ -23,6 +24,7 @@ export type ChatMessage = {
 };
 
 export type ChatPickupState = {
+  postKind: PostKind;
   postStatus: 'open' | 'reserved' | 'picked_up' | 'expired';
   pickupStatus?: 'reserved' | 'picked_up';
   claimerFirstName: string;
@@ -62,7 +64,7 @@ function toDetails(row: ChatDetailsRow): ChatDetails {
     giverId: row.giver_id,
     claimerId: row.claimer_id,
     postTitle: row.post_title,
-    otherFirstName: row.other_first_name ?? 'Neighbor',
+    otherFirstName: row.other_first_name?.trim() || 'Neighbour',
     createdAt: row.created_at,
   };
 }
@@ -119,17 +121,41 @@ export async function getMessages(chatId: string): Promise<ChatMessage[]> {
   return ((data ?? []) as ChatMessageRow[]).map(toMessage);
 }
 
+// Translate existing and realtime pickup events without rewriting anyone's messages.
+export function chatSystemText(body: string, state?: ChatPickupState) {
+  if (state?.postKind === 'need') {
+    if (body.endsWith(' is getting this.')) {
+      return state.viewerRole === 'giver'
+        ? `${state.claimerFirstName} is helping you.`
+        : 'Your offer to help was accepted.';
+    }
+    if (body === 'Marked as picked up.') return 'Help confirmed.';
+  }
+  return body.replace(/^Your neighbor /, 'Your neighbour ');
+}
+
 export async function getChatPickupState(chatId: string) {
   if (!(await currentSession())) return;
-  const { data, error } = await supabase
-    .rpc('get_chat_pickup_state', { chat_id: chatId })
-    .single();
-  if (error) throw error;
-  const row = data as ChatPickupStateRow;
+  // The pickup RPC uses the post owner as "giver" for both directions.
+  const [pickup, chat] = await Promise.all([
+    supabase.rpc('get_chat_pickup_state', { chat_id: chatId }).single(),
+    supabase
+      .from('chats')
+      .select('posts!inner(kind)')
+      .eq('id', chatId)
+      .single<{ posts: { kind: PostKind } }>(),
+  ]);
+  if (pickup.error) throw pickup.error;
+  if (chat.error) throw chat.error;
+  const row = pickup.data as ChatPickupStateRow;
+  const postKind = chat.data.posts.kind;
+  if (postKind !== 'give' && postKind !== 'need')
+    throw new Error('Unknown post direction.');
   return {
+    postKind,
     postStatus: row.post_status,
     pickupStatus: row.pickup_status ?? undefined,
-    claimerFirstName: row.claimer_first_name ?? 'Neighbor',
+    claimerFirstName: row.claimer_first_name?.trim() || 'Neighbour',
     viewerRole: row.viewer_role,
   };
 }

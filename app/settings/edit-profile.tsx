@@ -1,11 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Avatar, Button, LoadingState, PageHeader, Screen } from '@/src/components';
 import { SessionRequired } from '@/src/components/SessionRequired';
+import { signInDestination } from '@/src/lib/onboarding';
 import { UserProfile, getMyProfile, saveProfile } from '@/src/lib/safety';
 import { formatSupabaseDiagnostic } from '@/src/lib/water-availability';
 import { border, colors, radius, spacing, typography } from '@/src/theme';
@@ -19,6 +20,7 @@ export default function EditProfileScreen() {
 }
 
 function EditProfileScreenContent() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [profile, setProfile] = useState<UserProfile>();
   const [name, setName] = useState('');
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset>();
@@ -28,7 +30,7 @@ function EditProfileScreenContent() {
   useEffect(() => {
     void getMyProfile()
       .then((next) => {
-        if (!next) return;
+        if (!next) { setError('Could not load your profile.'); return; }
         setProfile(next);
         setName(next.firstName);
       })
@@ -57,7 +59,9 @@ function EditProfileScreenContent() {
     setError(undefined);
     try {
       await saveProfile(name, photo);
-      router.back();
+      if (returnTo) router.replace(signInDestination(returnTo));
+      else if (router.canGoBack()) router.back();
+      else router.replace('/profile');
     } catch (nextError) {
       setError(__DEV__ ? formatSupabaseDiagnostic(nextError) : 'Could not save your profile.');
       setSaving(false);
@@ -68,11 +72,12 @@ function EditProfileScreenContent() {
 
   return (
     <Screen>
-      <PageHeader title="Edit profile" />
+      <PageHeader title={profile && !profile.firstName ? 'Add your first name' : 'Edit profile'} />
       <View style={styles.content}>
+        {profile && !profile.firstName ? <AppText tone="muted">Your profile is unfinished. What should your neighbours call you?</AppText> : null}
         <View style={styles.photoRow}>
           <Avatar
-            firstName={name || profile?.firstName}
+            firstName={name}
             photoUrl={photo?.uri ?? profile?.photoUrl}
             size="large"
             verified={profile?.verified}
@@ -102,7 +107,7 @@ function EditProfileScreenContent() {
           </View>
         ) : null}
         {error ? <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText> : null}
-        <Button disabled={saving || !name.trim()} icon={Check} label={saving ? 'Saving…' : 'Save'} onPress={() => void save()} />
+        <Button disabled={!profile || saving || !name.trim()} icon={Check} label={saving ? 'Saving…' : returnTo ? 'Continue' : 'Save'} onPress={() => void save()} />
       </View>
     </Screen>
   );

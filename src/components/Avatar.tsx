@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
 
-import { border, colors, radius, sizes, spacing } from '@/src/theme';
+import { border, colors, radius, sizes } from '@/src/theme';
 
 type AvatarProps = {
   firstName?: string;
@@ -12,20 +12,23 @@ type AvatarProps = {
   size?: 'small' | 'medium' | 'large' | number;
 };
 
-export function Avatar({ firstName = 'You', photoUrl, verified, size = 'medium' }: AvatarProps) {
+export function Avatar({ firstName, photoUrl, verified, size = 'medium' }: AvatarProps) {
   const dimension = typeof size === 'number' ? size : size === 'small' ? sizes.avatarSm : size === 'large' ? 88 : sizes.avatarMd;
+  const badgeSize = Math.round(dimension * 0.35);
+  // The badge centre sits on the circular rim, halfway between right and bottom.
+  const inset = (dimension / 2) * (1 - Math.SQRT1_2) - badgeSize / 2 - border.strong;
   return (
     <View style={[styles.avatar, { height: dimension, width: dimension }]}>
       {photoUrl ? (
         <Image source={{ uri: photoUrl }} style={styles.photo} />
       ) : (
         <AppText size={size === 'small' ? 'small' : size === 'large' ? 'title' : 'heading'}>
-          {firstName.charAt(0)}
+          {firstName?.trim().charAt(0) || '?'}
         </AppText>
       )}
       {verified ? (
-        <View accessibilityLabel="Tick badge" style={styles.badge}>
-          <Check color={colors.white} size={10} strokeWidth={border.strong} />
+        <View accessibilityLabel="Tick badge" style={[styles.badge, { height: badgeSize, width: badgeSize, right: inset, bottom: inset }]}>
+          <Check color={colors.white} size={Math.round(badgeSize * 0.62)} strokeWidth={border.strong} />
         </View>
       ) : null}
     </View>
@@ -49,11 +52,7 @@ const styles = StyleSheet.create({
     borderColor: colors.surface,
     borderRadius: radius.pill,
     borderWidth: border.strong,
-    bottom: -spacing.xxs,
-    height: 16,
     justifyContent: 'center',
     position: 'absolute',
-    right: -spacing.xxs,
-    width: 16,
   },
 });

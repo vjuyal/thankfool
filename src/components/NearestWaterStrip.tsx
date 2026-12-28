@@ -28,7 +28,7 @@ import { requireVerification, signInRoute } from '@/src/lib/onboarding';
 import { isMissingSession } from '@/src/lib/session';
 import { supabase } from '@/src/lib/supabase';
 import { WaterPoint } from '@/src/lib/types';
-import { confirmWaterPoint } from '@/src/lib/water';
+import { formatWaterHours, confirmWaterPoint } from '@/src/lib/water';
 import {
   WaterGateState,
   askWaterAvailability,
@@ -510,7 +510,7 @@ function WaterRow({
       : undefined;
   const walkMinutes = Math.max(1, Math.round(point.distanceM / 80));
   const rowLabel = `${point.name}, ${formatDistance(point.distanceM)}, ${
-    point.kind === 'gate' ? `this is ${host}'s home, ask first` : 'public fountain'
+    point.kind === 'gate' ? `this is ${host}'s home, ask first` : `public fountain, ${formatWaterHours(point)}`
   }${expanded ? ', expanded' : ''}${expanded && confirmation ? ', ' + confirmation : ''}`;
 
   const stopRowPress = (event: GestureResponderEvent) => event.stopPropagation();
@@ -651,7 +651,7 @@ function WaterRow({
               <AppText size="tiny" tone="muted">
                 {point.kind === 'gate'
                   ? `this is ${host}'s home, ask first`
-                  : 'public fountain, no need to ask'}
+                  : `public fountain, no need to ask · ${formatWaterHours(point)}`}
               </AppText>
               {confirmation ? (
                 <View style={styles.confirmation}>
