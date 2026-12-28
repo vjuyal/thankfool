@@ -49,8 +49,9 @@ export default function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const desktop=Platform.OS==="web" && windowWidth>900;
-  const width = desktop ? Math.min(windowWidth,1200)/2 : Platform.OS === 'web' ? Math.min(windowWidth, 430) : windowWidth;
+  // The app column stays phone-width on web, so the detail page is always one
+  // column. A side-by-side layout belongs to a real desktop layout, not here.
+  const width = Platform.OS === 'web' ? Math.min(windowWidth, 430) : windowWidth;
   const [verifiedPoster, setVerifiedPoster] = useState<string>();
   const [post, setPost] = useState<NearbyPost>();
   const [photoFailed,setPhotoFailed] = useState(false);
@@ -179,8 +180,8 @@ export default function DetailScreen() {
   };
 
   return (
-    <View style={[styles.screen,desktop&&styles.desktop]}>
-      <View style={[styles.hero,desktop&&styles.desktopHero]}>
+    <View style={styles.screen}>
+      <View style={styles.hero}>
         {photoUrls.length > 0 ? (
           <ScrollView
             horizontal
@@ -241,7 +242,7 @@ export default function DetailScreen() {
         </View> : null}
       </View>
 
-      <View style={{flex:1}}><ScrollView showsVerticalScrollIndicator={false} ref={detailsRef} contentContainerStyle={styles.sheetContent} style={[styles.sheet,desktop&&{marginTop:0,borderTopWidth:0}]}>
+      <View style={{flex:1}}><ScrollView showsVerticalScrollIndicator={false} ref={detailsRef} contentContainerStyle={styles.sheetContent} style={styles.sheet}>
         <View style={styles.chips}>
           <DetailChip
             icon={CategoryIcon}
@@ -385,7 +386,6 @@ function DetailChip({
 }
 
 const styles = StyleSheet.create({
-  desktop:{flexDirection:"row"}, desktopHero:{width:"50%",height:"100%"},
   editNote:{ minHeight:90,padding:spacing.sm, borderWidth:border.width,borderRadius:radius.md,borderColor:colors.black,color:colors.black,fontSize:18 },
   readOnly: { padding: 20, gap: spacing.md },
   removedImage: { width: '100%', aspectRatio: 1.2, borderRadius: radius.lg },
