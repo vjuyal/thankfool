@@ -139,7 +139,6 @@ export async function getNearbyPost(
 }
 
 export const nearbySampleCopy = {
-  area: `Maple Block, within ${RADIUS_KM} km`,
   searchPlaceholder: 'Search food, clothes, meetups',
 } as const;
 

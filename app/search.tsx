@@ -36,7 +36,8 @@ import {
   LocationOffError,
   requestForegroundLocation,
 } from '@/src/lib/location';
-import { getNearbyPosts, nearbySampleCopy } from '@/src/lib/nearby';
+import { describeArea } from '@/src/lib/area';
+import { RADIUS_KM, getNearbyPosts, nearbySampleCopy } from '@/src/lib/nearby';
 import { isMissingSession } from '@/src/lib/session';
 import { NearbyPost, WaterPoint } from '@/src/lib/types';
 import { getNearbyWaterPoints } from '@/src/lib/water';
@@ -73,6 +74,7 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
   const [locationSheet, setLocationSheet] = useState<LocationPermissionSheetMode>();
   const [requestingLocation, setRequestingLocation] = useState(false);
   const [search, setSearch] = useState('');
+  const [area, setArea] = useState<string>();
   const [category, setCategory] = useState<NearbyCategory | null>(null);
   const appState = useRef(AppState.currentState);
   const mapRef = useRef<NearbyMapHandle>(null);
@@ -86,6 +88,8 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
     setLocationOff(false);
     try {
       const nextMapCenter = await getSessionPosition();
+      // Resolved alongside the list so the label always describes the same area.
+      void describeArea(nextMapCenter).then(setArea).catch(() => undefined);
       const [nextPosts, nextWaterPoints] = await Promise.all([
         getNearbyPosts(),
         getNearbyWaterPoints(nextMapCenter),
@@ -301,7 +305,7 @@ function NearbyContent({ viewerId }: { viewerId?: string }) {
           <View style={styles.area}>
             <MapPin color={colors.muted} size={sizes.iconXs} strokeWidth={border.width} />
             <AppText size="small" tone="muted">
-              {nearbySampleCopy.area}
+              {area ? `${area}, within ${RADIUS_KM} km` : `Within ${RADIUS_KM} km`}
             </AppText>
           </View>
           <AppText size="display">Near you</AppText>
