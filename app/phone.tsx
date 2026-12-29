@@ -16,6 +16,32 @@ import { signInDestination, signInRoute } from '@/src/lib/onboarding';
 import { supabase } from '@/src/lib/supabase';
 import { border, colors, layout, radius, sizes, spacing, typography } from '@/src/theme';
 
+// The save call raises reasons a person can act on. Showing "check your
+// connection" for all of them hides the one that says what to fix.
+const SAVE_ERROR_MESSAGES: Record<string, string> = {
+  'Enter a valid phone number.': 'That number looks incomplete. Check it and try again.',
+  'Accept the terms before adding your number.':
+    'Accept the terms first, then come back to add your number.',
+  'Sign in required.': 'Sign in again to add your number.',
+};
+
+function saveErrorMessage(error: unknown) {
+  const message =
+    typeof error === 'object' && error && 'message' in error
+      ? String((error as { message?: unknown }).message ?? '')
+      : '';
+  const known = SAVE_ERROR_MESSAGES[message];
+  if (known) return known;
+  // PGRST202 is PostgREST saying the function does not exist, which is a setup
+  // problem rather than anything the person can fix.
+  const code =
+    typeof error === 'object' && error && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  if (code === 'PGRST202') return 'This step is not set up yet. Nothing you did caused it.';
+  return 'Could not save your number. Check your connection and try again.';
+}
+
 function normalizePhone(raw: string, countryCode: '+1' | '+91') {
   const digits = raw.replace(/\D/g, '');
   const prefix = countryCode.slice(1);
@@ -71,8 +97,8 @@ export default function PhoneScreen() {
         pathname: '/onboarding/selfie',
         params: { returnTo: destination },
       });
-    } catch {
-      setError('Could not save your number. Check your connection and try again.');
+    } catch (nextError) {
+      setError(saveErrorMessage(nextError));
     } finally {
       setSaving(false);
     }
