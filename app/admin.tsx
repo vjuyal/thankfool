@@ -256,11 +256,12 @@ function VerificationCard({
   const [attempt,setAttempt]=useState(0);
   useEffect(() => {
     if (!row.has_selfie) return;
-    setPhotoStatus("loading");setPhoto(undefined);
     let active = true;
     void getAdminSelfieUrl(row).then(
       (url) => {
-        if (active) setPhoto(url);
+        if (!active) return;
+        setPhoto(url);
+        setPhotoStatus('ready');
       },
       () => {
         if (active) setPhotoStatus('failed');

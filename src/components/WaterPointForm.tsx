@@ -67,7 +67,6 @@ export function WaterPointForm({
 
   useEffect(() => {
     if (initial?.position) return;
-    setLocating(true);setLocationMessage("Finding your location…");
     let active = true;
     void getWaterPointStartPosition()
       .then((nextPosition) => {
@@ -288,7 +287,7 @@ export function WaterPointForm({
             Move the map under the pin to correct the spot.
           </AppText>
         </View>
-        {locationMessage && !locating && !position ? <Button variant="white" label="Try my location again" onPress={()=>setAttempt(n=>n+1)} />:null}
+        {locationMessage && !locating && !position ? <Button variant="white" label="Try my location again" onPress={()=>{setLocating(true);setLocationMessage('Finding your location…');setAttempt(n=>n+1);}} />:null}
         {locationMessage ? (
           <AppText accessibilityRole="alert" size="tiny" style={styles.message}>
             {locationMessage}

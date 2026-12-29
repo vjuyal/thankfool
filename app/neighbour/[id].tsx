@@ -25,22 +25,36 @@ function NeighbourProfileScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [profile, setProfile] = useState<UserProfile>();
   const [posts, setPosts] = useState<MyPost[]>([]);
-  const [error, setError] = useState<string>();
   const [opening, setOpening] = useState(false);
 
   const [retry,setRetry]=useState(0);
+  // The error belongs to the attempt that produced it, so a new id or a retry
+  // clears it without resetting state inside the effect.
+  const attemptKey = `${id}:${retry}`;
+  const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {
-    setError(undefined);
+    let active = true;
     void Promise.all([getUserProfile(id), getUserPosts(id)])
       .then(([nextProfile, nextPosts]) => {
+        if (!active) return;
         setProfile(nextProfile);
         setPosts(nextPosts);
       })
-      .catch((nextError) =>
-        setError(__DEV__ ? formatSupabaseDiagnostic(nextError) : 'Could not load this profile.'),
-      );
-  }, [id,retry]);
+      .catch((nextError) => {
+        if (!active) return;
+        setFailure({
+          key: attemptKey,
+          message: __DEV__
+            ? formatSupabaseDiagnostic(nextError)
+            : 'Could not load this profile.',
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [attemptKey, id]);
 
+  const error = failure?.key === attemptKey ? failure.message : undefined;
   if (!profile && !error) return <LoadingState />;
   if (!profile) {
     return <Screen><PageHeader title="Profile" /><ErrorState detail="We couldn’t load this profile." onAction={()=>setRetry(n=>n+1)} /></Screen>;
@@ -56,7 +70,12 @@ function NeighbourProfileScreenContent() {
       if (!chatId) return;
       router.push({ pathname: '/chat/[id]', params: { id: chatId } });
     } catch (nextError) {
-      setError(__DEV__ ? formatSupabaseDiagnostic(nextError) : 'Could not open this chat.');
+      setFailure({
+        key: attemptKey,
+        message: __DEV__
+          ? formatSupabaseDiagnostic(nextError)
+          : 'Could not open this chat.',
+      });
     } finally {
       setOpening(false);
     }
