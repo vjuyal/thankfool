@@ -20,6 +20,8 @@ export * from './Screen';
 export * from './States';
 export * from './UrgencyBadge';
 export * from './ConfirmSheet';
+export * from './ThanksSheet';
+export * from './ThanksCard';
 export * from './WaterAskRingCard';
 export * from './WaterPointPickerMapPlatform';
 export * from './WaterPointForm';

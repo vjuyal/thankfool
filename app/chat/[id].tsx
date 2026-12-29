@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, LoadingState } from '@/src/components';
+import { AppText, LoadingState, ThanksCard, ThanksSheet } from '@/src/components';
 import { SessionRequired } from '@/src/components/SessionRequired';
 import { useAuth } from '@/src/lib/auth';
 import {
@@ -30,6 +30,13 @@ import {
   subscribeToMessages,
 } from '@/src/lib/chat';
 import { supabase } from '@/src/lib/supabase';
+import {
+  ChatThanks,
+  getChatThanks,
+  giveThanks,
+  setThanksPublished,
+  thanksPrefill,
+} from '@/src/lib/thanks';
 import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
 
 function appendOnce(messages: ChatMessage[], incoming: ChatMessage) {
@@ -55,6 +62,10 @@ function ChatScreenContent() {
   const [details, setDetails] = useState<ChatDetails>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pickup, setPickup] = useState<ChatPickupState>();
+  const [thanks, setThanks] = useState<ChatThanks>();
+  const [thanksOpen, setThanksOpen] = useState(false);
+  const [thanksBusy, setThanksBusy] = useState(false);
+  const [thanksError, setThanksError] = useState<string>();
   const [body, setBody] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -67,12 +78,18 @@ function ChatScreenContent() {
       setLoading(true);
       setError(undefined);
 
-      void Promise.all([getChatDetails(id), getMessages(id), getChatPickupState(id)])
-        .then(([nextDetails, nextMessages, nextPickup]) => {
+      void Promise.all([
+        getChatDetails(id),
+        getMessages(id),
+        getChatPickupState(id),
+        getChatThanks(id),
+      ])
+        .then(([nextDetails, nextMessages, nextPickup, nextThanks]) => {
           if (!active) return;
           setDetails(nextDetails);
           setMessages(nextMessages);
           setPickup(nextPickup);
+          setThanks(nextThanks);
         })
         .catch(() => {
           if (active) setError('Could not load this chat.');
@@ -87,6 +104,10 @@ function ChatScreenContent() {
         if (message.kind === 'system') {
           void getChatPickupState(id).then(
             (nextPickup) => { if (active) setPickup(nextPickup); },
+            () => { if (active) setError('Could not update this chat.'); },
+          );
+          void getChatThanks(id).then(
+            (nextThanks) => { if (active) setThanks(nextThanks); },
             () => { if (active) setError('Could not update this chat.'); },
           );
         }
@@ -154,9 +175,36 @@ function ChatScreenContent() {
     requestAnimationFrame(() => inputRef.current?.focus());
   };
 
-  const sayThanks = () => {
-    setBody(current => current.trim() ? current : isNeed ? 'Thank you for helping!' : 'Thank you!');
-    requestAnimationFrame(() => inputRef.current?.focus());
+  const openThanks = () => {
+    setThanksError(undefined);
+    setThanksOpen(true);
+  };
+
+  const submitThanks = async (text: string | undefined, emoji: string | undefined) => {
+    setThanksBusy(true);
+    setThanksError(undefined);
+    try {
+      await giveThanks(id, text, false, emoji);
+      setThanks(await getChatThanks(id));
+      setThanksOpen(false);
+    } catch {
+      setThanksError('Could not send this. Try again.');
+    } finally {
+      setThanksBusy(false);
+    }
+  };
+
+  const togglePublished = async (published: boolean) => {
+    if (!thanks) return;
+    setThanksBusy(true);
+    try {
+      await setThanksPublished(thanks.id, published);
+      setThanks(await getChatThanks(id));
+    } catch {
+      setError('Could not change that. Try again.');
+    } finally {
+      setThanksBusy(false);
+    }
   };
 
   if (loading) return <LoadingState />;
@@ -199,6 +247,8 @@ function ChatScreenContent() {
           ref={listRef}
           renderItem={({ item }) => {
             if (item.kind === 'system') {
+              // The thank-you card carries this one.
+              if (item.body === 'Sent a thank you.') return null;
               return (
                 <View style={styles.systemMessage}>
                   <AppText size="small" style={styles.systemMessageText} tone="muted">
@@ -223,14 +273,21 @@ function ChatScreenContent() {
           { paddingBottom: Math.max(insets.bottom, spacing.sm) },
         ]}
       >
-        {pickup ? (
+        {thanks ? (
+          <ThanksCard
+            busy={thanksBusy}
+            onTogglePublished={(published) => void togglePublished(published)}
+            otherName={details?.otherFirstName ?? 'your neighbour'}
+            thanks={thanks}
+          />
+        ) : pickup ? (
           <PickupBar
             blocked={postingBlocked}
             busy={actionBusy}
             onConfirm={() => void confirm()}
             onOffer={offer}
             onReserve={() => void reserve()}
-            onThanks={sayThanks}
+            onThanks={openThanks}
             state={pickup}
           />
         ) : null}
@@ -261,6 +318,16 @@ function ChatScreenContent() {
           </Pressable>
         </View>
       </View>
+      {thanksOpen ? (
+        <ThanksSheet
+          error={thanksError}
+          onClose={() => setThanksOpen(false)}
+          onSubmit={(text, emoji) => void submitThanks(text, emoji)}
+          pending={thanksBusy}
+          prefill={thanksPrefill(details?.postTitle)}
+          recipientName={details?.otherFirstName ?? 'your neighbour'}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

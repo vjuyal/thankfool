@@ -9,6 +9,7 @@ import { useAuth } from '@/src/lib/auth';
 import { getOrCreateChat } from '@/src/lib/chat';
 import { MyPost } from '@/src/lib/posts';
 import { UserProfile, getUserPosts, getUserProfile } from '@/src/lib/safety';
+import { PublishedThanks, getPublishedThanks } from '@/src/lib/thanks';
 import { formatSupabaseDiagnostic } from '@/src/lib/water-availability';
 import { border, colors, radius, sizes, spacing } from '@/src/theme';
 
@@ -25,6 +26,7 @@ function NeighbourProfileScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [profile, setProfile] = useState<UserProfile>();
   const [posts, setPosts] = useState<MyPost[]>([]);
+  const [thanks, setThanks] = useState<PublishedThanks[]>([]);
   const [opening, setOpening] = useState(false);
 
   const [retry,setRetry]=useState(0);
@@ -34,11 +36,12 @@ function NeighbourProfileScreenContent() {
   const [failure, setFailure] = useState<{ key: string; message: string }>();
   useEffect(() => {
     let active = true;
-    void Promise.all([getUserProfile(id), getUserPosts(id)])
-      .then(([nextProfile, nextPosts]) => {
+    void Promise.all([getUserProfile(id), getUserPosts(id), getPublishedThanks(id)])
+      .then(([nextProfile, nextPosts, nextThanks]) => {
         if (!active) return;
         setProfile(nextProfile);
         setPosts(nextPosts);
+        setThanks(nextThanks);
       })
       .catch((nextError) => {
         if (!active) return;
@@ -90,6 +93,19 @@ function NeighbourProfileScreenContent() {
           <AppText size="title">{profile.firstName || 'Profile unfinished'}</AppText>
           <AppText tone="muted">{profile.giveCount} {profile.giveCount === 1 ? 'give' : 'gives'}</AppText>
         </View>
+        {thanks.length > 0 ? (
+          <View style={styles.section}>
+            <AppText size="heading">Thank yous</AppText>
+            {thanks.map((item) => (
+              <View key={item.id} style={styles.thanks}>
+                <AppText size="input">
+                  {`${item.emoji ? `${item.emoji} ` : ''}${item.body}`}
+                </AppText>
+                <AppText size="small" tone="muted">{item.authorLabel}</AppText>
+              </View>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.section}>
           <AppText size="heading">Active posts</AppText>
           {posts.length === 0 ? <CenteredState compact title="No active" highlighted="posts." detail="This neighbour has no open gives or needs." action="Browse nearby" onAction={()=>router.replace("/search")} /> : posts.map((post) => <NeighbourPost key={post.id} post={post} />)}
@@ -129,6 +145,7 @@ const styles = StyleSheet.create({
   content: { gap: spacing.lg, padding: 20 },
   identity: { alignItems: 'center', gap: spacing.xs },
   section: { gap: spacing.sm },
+  thanks: { borderColor: colors.outlineVariant, borderRadius: radius.lg, borderWidth: border.width, gap: spacing.xxs, padding: spacing.md },
   post: { alignItems: 'center', borderBottomColor: colors.outlineVariant, borderBottomWidth: border.width, flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm },
   postImage: { alignItems: 'center', backgroundColor: colors.softYellow, borderRadius: radius.md, height: 64, justifyContent: 'center', overflow: 'hidden', width: 64 },
   grow: { flex: 1 },
