@@ -5,10 +5,10 @@ import {
   Flag,
   type LucideIcon,
   MapPin,
-  MessageCircle, Pencil, Trash2,
+  MessageCircle, PackageCheck, Pencil, Trash2,
   Share,
 } from 'lucide-react-native';
-import { useCallback, useState, useRef, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Image,
   Pressable, TextInput,
@@ -36,7 +36,7 @@ import {
 import {ConfirmSheet} from '@/src/components/ConfirmSheet';
 import { NOTE_LIMIT, updateOwnPost } from '@/src/lib/posts';
 import { useAuth } from '@/src/lib/auth';
-import { getOrCreateChat } from '@/src/lib/chat';
+import { confirmPickup, getOrCreateChat, getReservedChat } from '@/src/lib/chat';
 import { formatDistance } from '@/src/lib/format';
 import { RemovedPost, getNearbyPost } from '@/src/lib/nearby';
 import { requireVerification } from '@/src/lib/onboarding';
@@ -108,6 +108,22 @@ export default function DetailScreen() {
     }, [id, session?.user.id, restoring, retry]),
   );
 
+  const [reserved, setReserved] = useState<{ chatId: string; claimerFirstName: string }>();
+  const [confirmingPickup, setConfirmingPickup] = useState(false);
+  const [confirmingBusy, setConfirmingBusy] = useState(false);
+  const reservedPostId =
+    post?.userId === session?.user.id && post?.status === 'reserved' ? post?.id : undefined;
+
+  useEffect(() => {
+    if (!reservedPostId) return;
+    let active = true;
+    void getReservedChat(reservedPostId).then(
+      (value) => { if (active && value) setReserved(value); },
+      () => {},
+    );
+    return () => { active = false; };
+  }, [reservedPostId]);
+
   if (unavailable)
     return (
       <Screen>
@@ -165,6 +181,21 @@ export default function DetailScreen() {
     } catch {
       setChatError('Couldn’t update your post. Check that it is still open and try again.');
     } finally { setRemoving(false); setSaving(false); }
+  };
+
+  const finishPickup = async () => {
+    if (!reserved || confirmingBusy) return;
+    setConfirmingBusy(true);
+    setChatError(undefined);
+    try {
+      await confirmPickup(reserved.chatId);
+      setConfirmingPickup(false);
+      setRetry(value => value + 1);
+    } catch {
+      setChatError('Couldn’t confirm the pickup. Try again.');
+    } finally {
+      setConfirmingBusy(false);
+    }
   };
 
   const openChat = async () => {
@@ -321,7 +352,15 @@ export default function DetailScreen() {
           {canManage ? <>
           <Button style={styles.messageButton} disabled={saving || postingBlocked || (editing && !draft.trim())} disabledReason={postingBlocked?"Posting is restricted on this account.":editing && !draft.trim() ? 'Enter a note to save.' : undefined} icon={Pencil} label={saving?'Saving…':editing?'Save':'Edit'} onPress={()=>{if(editing) void changePost(false);else {setDraft(post.title);setEditing(true);detailsRef.current?.scrollTo({y:0});}}}/>
           <Button style={styles.messageButton} variant="white" disabled={saving} label={editing?'Cancel':'Remove'} onPress={()=>editing?setEditing(false):setRemoving(true)}/>
-          </> : !isOwnPost ? (
+          </> : isOwnPost && post.status === 'reserved' && reserved ? (
+            <Button
+              disabled={confirmingBusy || postingBlocked}
+              icon={PackageCheck}
+              label={confirmingBusy ? 'Confirming…' : 'Confirm pickup'}
+              onPress={() => setConfirmingPickup(true)}
+              style={styles.messageButton}
+            />
+          ) : !isOwnPost ? (
             <Button
               variant={pickedUp ? 'white' : 'yellow'} icon={MessageCircle}
               label={
@@ -345,7 +384,21 @@ export default function DetailScreen() {
           </Pressable>}
         </View>
       </View>
-      </View><ConfirmSheet destructive open={removing} icon={Trash2} title="Remove this post?" detail="This post will expire immediately and disappear from Nearby." action="Remove post" cancelLabel="Cancel" pending={saving} onClose={()=>setRemoving(false)} onConfirm={()=>void changePost(true)}/>
+      </View><ConfirmSheet
+        action="Confirm"
+        cancelLabel="Not now"
+        detail={post.kind === 'need'
+          ? 'This closes the request and opens the thank-you.'
+          : 'This closes the give and opens the thank-you.'}
+        icon={PackageCheck}
+        onClose={() => setConfirmingPickup(false)}
+        onConfirm={() => void finishPickup()}
+        open={confirmingPickup}
+        pending={confirmingBusy}
+        title={post.kind === 'need'
+          ? `Did ${reserved?.claimerFirstName ?? 'they'} help?`
+          : `Did ${reserved?.claimerFirstName ?? 'they'} pick it up?`}
+      /><ConfirmSheet destructive open={removing} icon={Trash2} title="Remove this post?" detail="This post will expire immediately and disappear from Nearby." action="Remove post" cancelLabel="Cancel" pending={saving} onClose={()=>setRemoving(false)} onConfirm={()=>void changePost(true)}/>
     </View>
   );
 }

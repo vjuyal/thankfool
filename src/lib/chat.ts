@@ -183,6 +183,19 @@ export async function reservePost(chatId: string): Promise<void> {
   if (error) throw error;
 }
 
+// Lets the giver finish the handoff from the post instead of the thread.
+export async function getReservedChat(postId: string) {
+  if (!(await currentSession())) return;
+  const { data, error } = await supabase.rpc('get_my_reserved_chat', { post_id: postId });
+  if (error) return;
+  const row = ((data ?? []) as { chat_id: string; claimer_first_name: string | null }[])[0];
+  if (!row) return;
+  return {
+    chatId: row.chat_id,
+    claimerFirstName: row.claimer_first_name?.trim() || 'They',
+  };
+}
+
 export async function confirmPickup(chatId: string): Promise<void> {
   if (!(await currentSession())) return;
   const { error } = await supabase.rpc('confirm_pickup', { chat_id: chatId });
