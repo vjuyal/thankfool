@@ -140,6 +140,14 @@ export function chatSystemText(body: string, state?: ChatPickupState) {
     }
     if (body === 'Marked as picked up.') return 'Help confirmed.';
   }
+  // On a give the giver reads their own action back at them, so say who it was for.
+  if (state?.postKind === 'give' && body.endsWith(' is getting this.')) {
+    const raw = body.slice(0, body.length - ' is getting this.'.length);
+    const name = raw === 'Your neighbor' ? 'your neighbour' : raw;
+    return state.viewerRole === 'giver'
+      ? `You reserved this for ${name}.`
+      : 'The giver reserved this for you.';
+  }
   return body.replace(/^Your neighbor /, 'Your neighbour ');
 }
 

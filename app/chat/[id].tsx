@@ -1,6 +1,6 @@
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Send } from 'lucide-react-native';
+import { ArrowLeft, HandHeart, PackageCheck, Send } from 'lucide-react-native';
 import { type ComponentRef, useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, LoadingState, ThanksCard, ThanksSheet } from '@/src/components';
+import { AppText, ConfirmSheet, LoadingState, ThanksCard, ThanksSheet } from '@/src/components';
 import { SessionRequired } from '@/src/components/SessionRequired';
 import { useAuth } from '@/src/lib/auth';
 import {
@@ -70,6 +70,8 @@ function ChatScreenContent() {
   const [thanksOpen, setThanksOpen] = useState(false);
   const [thanksBusy, setThanksBusy] = useState(false);
   const [thanksError, setThanksError] = useState<string>();
+  const [confirmReserve, setConfirmReserve] = useState(false);
+  const [confirmPicked, setConfirmPicked] = useState(false);
   const [body, setBody] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -154,6 +156,7 @@ function ChatScreenContent() {
     try {
       await reservePost(id);
       setPickup(await getChatPickupState(id));
+      setConfirmReserve(false);
     } catch {
       setError(isNeed ? 'Could not accept this offer. Try again.' : 'Could not reserve this give. Try again.');
     } finally {
@@ -167,6 +170,7 @@ function ChatScreenContent() {
     try {
       await confirmPickup(id);
       setPickup(await getChatPickupState(id));
+      setConfirmPicked(false);
     } catch {
       setError(isNeed ? 'Could not confirm the help. Try again.' : 'Could not confirm pickup. Try again.');
     } finally {
@@ -303,9 +307,9 @@ function ChatScreenContent() {
           <PickupBar
             blocked={postingBlocked}
             busy={actionBusy}
-            onConfirm={() => void confirm()}
+            onConfirm={() => setConfirmPicked(true)}
             onOffer={offer}
-            onReserve={() => void reserve()}
+            onReserve={() => setConfirmReserve(true)}
             onThanks={openThanks}
             state={pickup}
             thanked={Boolean(thanks)}
@@ -338,6 +342,36 @@ function ChatScreenContent() {
           </Pressable>
         </View>
       </View>
+      <ConfirmSheet
+        action={isNeed ? 'Accept help' : 'Reserve'}
+        cancelLabel="Not now"
+        detail={isNeed
+          ? 'It marks your request as matched until you confirm the help.'
+          : 'It comes off the board for everyone else until you confirm the pickup.'}
+        icon={HandHeart}
+        onClose={() => setConfirmReserve(false)}
+        onConfirm={() => void reserve()}
+        open={confirmReserve}
+        pending={actionBusy}
+        title={isNeed
+          ? `Accept ${details?.otherFirstName ?? 'their'} help?`
+          : `Reserve this for ${details?.otherFirstName ?? 'your neighbour'}?`}
+      />
+      <ConfirmSheet
+        action="Confirm"
+        cancelLabel="Not now"
+        detail={isNeed
+          ? 'This closes the request and opens the thank-you.'
+          : 'This closes the give and opens the thank-you.'}
+        icon={PackageCheck}
+        onClose={() => setConfirmPicked(false)}
+        onConfirm={() => void confirm()}
+        open={confirmPicked}
+        pending={actionBusy}
+        title={isNeed
+          ? `Did ${details?.otherFirstName ?? 'they'} help?`
+          : `Did ${details?.otherFirstName ?? 'they'} pick it up?`}
+      />
       {thanksOpen ? (
         <ThanksSheet
           error={thanksError}
