@@ -1,7 +1,7 @@
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Send } from 'lucide-react-native';
-import { type ComponentRef, useCallback, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -39,6 +39,10 @@ import {
 } from '@/src/lib/thanks';
 import { border, colors, radius, sizes, spacing, typography } from '@/src/theme';
 
+type ChatRow =
+  | { at: string; kind: 'message'; message: ChatMessage }
+  | { at: string; kind: 'thanks'; thanks: ChatThanks };
+
 function appendOnce(messages: ChatMessage[], incoming: ChatMessage) {
   return messages.some((message) => message.id === incoming.id)
     ? messages
@@ -57,7 +61,7 @@ function ChatScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session, postingBlocked } = useAuth();
   const insets = useSafeAreaInsets();
-  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const listRef = useRef<FlatList<ChatRow>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [details, setDetails] = useState<ChatDetails>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -207,6 +211,17 @@ function ChatScreenContent() {
     }
   };
 
+  const rows = useMemo(() => {
+    const items: ChatRow[] = messages.map((message) => ({
+      at: message.createdAt,
+      kind: 'message',
+      message,
+    }));
+    if (thanks) items.push({ at: thanks.createdAt, kind: 'thanks', thanks });
+    // The thank-you belongs where it happened, not pinned above the input.
+    return items.sort((a, b) => a.at.localeCompare(b.at));
+  }, [messages, thanks]);
+
   if (loading) return <LoadingState />;
 
   return (
@@ -241,26 +256,37 @@ function ChatScreenContent() {
       ) : (
         <FlatList
           contentContainerStyle={styles.messages}
-          data={messages}
-          keyExtractor={(message) => message.id}
+          data={rows}
+          keyExtractor={(row) => (row.kind === 'message' ? row.message.id : `thanks-${row.thanks.id}`)}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
           ref={listRef}
           renderItem={({ item }) => {
-            if (item.kind === 'system') {
+            if (item.kind === 'thanks') {
+              return (
+                <ThanksCard
+                  busy={thanksBusy}
+                  onTogglePublished={(published) => void togglePublished(published)}
+                  otherName={details?.otherFirstName ?? 'your neighbour'}
+                  thanks={item.thanks}
+                />
+              );
+            }
+            const message = item.message;
+            if (message.kind === 'system') {
               // The thank-you card carries this one.
-              if (item.body === 'Sent a thank you.') return null;
+              if (message.body === 'Sent a thank you.') return null;
               return (
                 <View style={styles.systemMessage}>
                   <AppText size="small" style={styles.systemMessageText} tone="muted">
-                    {chatSystemText(item.body, pickup)}
+                    {chatSystemText(message.body, pickup)}
                   </AppText>
                 </View>
               );
             }
-            const mine = item.senderId === session?.user.id;
+            const mine = message.senderId === session?.user.id;
             return (
               <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                <AppText>{item.body}</AppText>
+                <AppText>{message.body}</AppText>
               </View>
             );
           }}
@@ -273,14 +299,7 @@ function ChatScreenContent() {
           { paddingBottom: Math.max(insets.bottom, spacing.sm) },
         ]}
       >
-        {thanks ? (
-          <ThanksCard
-            busy={thanksBusy}
-            onTogglePublished={(published) => void togglePublished(published)}
-            otherName={details?.otherFirstName ?? 'your neighbour'}
-            thanks={thanks}
-          />
-        ) : pickup ? (
+        {pickup ? (
           <PickupBar
             blocked={postingBlocked}
             busy={actionBusy}
@@ -289,6 +308,7 @@ function ChatScreenContent() {
             onReserve={() => void reserve()}
             onThanks={openThanks}
             state={pickup}
+            thanked={Boolean(thanks)}
           />
         ) : null}
         {error && messages.length > 0 ? (
@@ -340,6 +360,7 @@ function PickupBar({
   onReserve,
   onThanks,
   state,
+  thanked,
 }: {
   blocked: boolean;
   busy: boolean;
@@ -348,6 +369,7 @@ function PickupBar({
   onReserve: () => void;
   onThanks: () => void;
   state: ChatPickupState;
+  thanked: boolean;
 }) {
   const isOwner = state.viewerRole === 'giver';
   const need = state.postKind === 'need';
@@ -377,7 +399,7 @@ function PickupBar({
   } else if (state.postStatus === 'picked_up') {
     label = need ? 'Help confirmed.' : 'Marked as picked up';
     const canThank = need ? isOwner : !isOwner;
-    if (state.pickupStatus && canThank) action = { label: 'Say thanks', onPress: onThanks };
+    if (state.pickupStatus && canThank && !thanked) action = { label: 'Say thanks', onPress: onThanks };
   } else {
     label = need ? 'This request has expired.' : 'This give has expired.';
   }

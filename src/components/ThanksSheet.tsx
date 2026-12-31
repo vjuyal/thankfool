@@ -52,15 +52,15 @@ export function ThanksSheet({
           <View style={styles.icon}>
             <Heart color={colors.black} size={sizes.iconLg} strokeWidth={border.width} />
           </View>
-          <AppText size="heading" style={styles.center}>
-            Say thanks to {recipientName}
-          </AppText>
-          <AppText size="small" style={styles.center} tone="muted">
-            Only {recipientName} will see this.
-          </AppText>
-          <AppText size="tiny" style={[styles.center, styles.reassurance]} tone="muted">
-            If they share it later, your name will not be on it.
-          </AppText>
+          <AppText size="heading">Say thanks to {recipientName}</AppText>
+          <View style={styles.lines}>
+            <AppText size="small" tone="muted">
+              Only {recipientName} will see this.
+            </AppText>
+            <AppText size="tiny" tone="muted">
+              If they share it later, your name will not be on it.
+            </AppText>
+          </View>
           <View style={styles.emojiRow}>
             {THANKS_EMOJI.map((option) => (
               <Pressable
@@ -131,10 +131,9 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', backgroundColor: colors.outlineVariant, borderRadius: radius.pill, height: 4, width: 40 },
   close: { alignItems: 'center', height: 44, justifyContent: 'center', position: 'absolute', right: 12, top: 12, width: 44 },
-  icon: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.softYellow, borderRadius: radius.pill, height: 64, justifyContent: 'center', marginTop: spacing.sm, width: 64 },
-  center: { textAlign: 'center' },
-  reassurance: { marginTop: -spacing.xxs },
-  emojiRow: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'center' },
+  icon: { alignItems: 'center', alignSelf: 'flex-start', backgroundColor: colors.softYellow, borderRadius: radius.pill, height: 64, justifyContent: 'center', marginTop: spacing.sm, width: 64 },
+  lines: { gap: spacing.none },
+  emojiRow: { flexDirection: 'row', gap: spacing.sm },
   emojiButton: {
     alignItems: 'center',
     borderColor: colors.outlineVariant,
