@@ -13,6 +13,7 @@
 9. Run `supabase/migrations/202612130001_posting.sql` once. It adds the post-photo bucket and owner-only write policies, preserves up to three photo URLs, and verifies only the named development test fixtures.
 10. Run `supabase/migrations/202612130002_post_photo_read.sql` once. It grants signed-in clients read access to the safe photo URL array used by Give Detail.
 11. Run `supabase/migrations/202612140001_water_points.sql` once. It adds owner-managed venue water points, authenticated read access, the nearby water RPC, and three development fixtures near downtown San Jose.
+12. Run `supabase/migrations/202701010001_hold_clock.sql` once. It puts a six hour deadline on a reserved give, clamped to 8am, allows one extension by the giver, adds the optional available-until time, and releases finished holds when the board, a post or a chat is next read.
 
 ## 2. Create the development login
 
