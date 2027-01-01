@@ -41,6 +41,9 @@ export type NearbyPost = {
   expiresAt: string;
   createdAt: string;
   giveCount: number;
+  availableUntil?: string;
+  reservedUntil?: string;
+  reservedFirstName?: string;
   distanceM?: number;
   approximateMapPoint?: { latitude: number; longitude: number };
   featured?: boolean;

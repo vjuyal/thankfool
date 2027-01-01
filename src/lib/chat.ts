@@ -29,9 +29,11 @@ export type ChatMessage = {
 export type ChatPickupState = {
   postKind: PostKind;
   postStatus: 'open' | 'reserved' | 'picked_up' | 'expired';
-  pickupStatus?: 'reserved' | 'picked_up';
+  pickupStatus?: 'reserved' | 'picked_up' | 'released';
   claimerFirstName: string;
   viewerRole: 'giver' | 'claimer';
+  reservedUntil?: string;
+  canExtend: boolean;
 };
 
 type ChatDetailsRow = {
@@ -61,6 +63,8 @@ type ChatPickupStateRow = {
   pickup_status: ChatPickupState['pickupStatus'] | null;
   claimer_first_name: string | null;
   viewer_role: ChatPickupState['viewerRole'];
+  reserved_until: string | null;
+  can_extend: boolean | null;
 };
 
 function toDetails(row: ChatDetailsRow): ChatDetails {
@@ -174,6 +178,8 @@ export async function getChatPickupState(chatId: string) {
     pickupStatus: row.pickup_status ?? undefined,
     claimerFirstName: row.claimer_first_name?.trim() || 'Neighbour',
     viewerRole: row.viewer_role,
+    reservedUntil: row.reserved_until ?? undefined,
+    canExtend: row.can_extend === true,
   };
 }
 
@@ -181,6 +187,22 @@ export async function reservePost(chatId: string): Promise<void> {
   if (!(await currentSession())) return;
   const { error } = await supabase.rpc('reserve_post', { chat_id: chatId });
   if (error) throw error;
+}
+
+// What the deadline would become if the giver extends it, computed in the
+// database so the clamp lives in one place.
+export async function getHoldPreview(chatId: string) {
+  if (!(await currentSession())) return;
+  const { data, error } = await supabase.rpc('hold_preview', { chat_id: chatId });
+  if (error) return;
+  return (data as string | null) ?? undefined;
+}
+
+export async function extendHold(chatId: string) {
+  if (!(await currentSession())) return;
+  const { data, error } = await supabase.rpc('extend_hold', { chat_id: chatId });
+  if (error) throw error;
+  return (data as string | null) ?? undefined;
 }
 
 // Lets the giver finish the handoff from the post instead of the thread.

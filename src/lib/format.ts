@@ -5,6 +5,18 @@ export function formatDistance(distanceM: number): string {
   return `${kilometers.toFixed(1).replace(/\.0$/, '')} km`;
 }
 
+export function formatHoldUntil(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const hours = date.getHours();
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  const suffix = hours < 12 ? 'am' : 'pm';
+  const minutes = date.getMinutes();
+  return minutes === 0
+    ? `${hour12}${suffix}`
+    : `${hour12}:${String(minutes).padStart(2, '0')}${suffix}`;
+}
+
 export function formatRelativeTime(value: string, now = Date.now()): string {
   const date = new Date(value);
   const elapsed = Math.max(0, now - date.getTime());

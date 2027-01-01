@@ -1,6 +1,6 @@
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, HandHeart, PackageCheck, Send } from 'lucide-react-native';
+import { ArrowLeft, Clock3, HandHeart, PackageCheck, Send } from 'lucide-react-native';
 import { type ComponentRef, useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -23,12 +23,15 @@ import {
   chatSystemText,
   confirmPickup,
   getChatDetails,
+  extendHold,
   getChatPickupState,
+  getHoldPreview,
   getMessages,
   reservePost,
   sendMessage,
   subscribeToMessages,
 } from '@/src/lib/chat';
+import { formatHoldUntil } from '@/src/lib/format';
 import { supabase } from '@/src/lib/supabase';
 import {
   ChatThanks,
@@ -72,6 +75,8 @@ function ChatScreenContent() {
   const [thanksError, setThanksError] = useState<string>();
   const [confirmReserve, setConfirmReserve] = useState(false);
   const [confirmPicked, setConfirmPicked] = useState(false);
+  const [confirmExtend, setConfirmExtend] = useState(false);
+  const [extendPreview, setExtendPreview] = useState<string>();
   const [body, setBody] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -173,6 +178,33 @@ function ChatScreenContent() {
       setConfirmPicked(false);
     } catch {
       setError(isNeed ? 'Could not confirm the help. Try again.' : 'Could not confirm pickup. Try again.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const openExtend = async () => {
+    setError(undefined);
+    const preview = await getHoldPreview(id).catch(() => undefined);
+    if (!preview) {
+      setError('Could not extend this hold. Try again.');
+      setPickup(await getChatPickupState(id));
+      return;
+    }
+    setExtendPreview(preview);
+    setConfirmExtend(true);
+  };
+
+  const extend = async () => {
+    setActionBusy(true);
+    setError(undefined);
+    try {
+      await extendHold(id);
+      setPickup(await getChatPickupState(id));
+      setMessages(await getMessages(id));
+      setConfirmExtend(false);
+    } catch {
+      setError('Could not extend this hold. Try again.');
     } finally {
       setActionBusy(false);
     }
@@ -308,6 +340,7 @@ function ChatScreenContent() {
             blocked={postingBlocked}
             busy={actionBusy}
             onConfirm={() => setConfirmPicked(true)}
+            onExtend={() => void openExtend()}
             onOffer={offer}
             onReserve={() => setConfirmReserve(true)}
             onThanks={openThanks}
@@ -372,6 +405,17 @@ function ChatScreenContent() {
           ? `Did ${details?.otherFirstName ?? 'they'} help?`
           : `Did ${details?.otherFirstName ?? 'they'} pick it up?`}
       />
+      <ConfirmSheet
+        action="Extend hold"
+        cancelLabel="Cancel"
+        detail={`${details?.otherFirstName ?? 'They'} gets until ${formatHoldUntil(extendPreview ?? '')} instead.`}
+        icon={Clock3}
+        onClose={() => setConfirmExtend(false)}
+        onConfirm={() => void extend()}
+        open={confirmExtend}
+        pending={actionBusy}
+        title="Keep it held?"
+      />
       {thanksOpen ? (
         <ThanksSheet
           error={thanksError}
@@ -390,6 +434,7 @@ function PickupBar({
   blocked,
   busy,
   onConfirm,
+  onExtend,
   onOffer,
   onReserve,
   onThanks,
@@ -399,6 +444,7 @@ function PickupBar({
   blocked: boolean;
   busy: boolean;
   onConfirm: () => void;
+  onExtend: () => void;
   onOffer: () => void;
   onReserve: () => void;
   onThanks: () => void;
@@ -408,32 +454,43 @@ function PickupBar({
   const isOwner = state.viewerRole === 'giver';
   const need = state.postKind === 'need';
   const name = state.claimerFirstName;
+  const holdTime = state.reservedUntil ? formatHoldUntil(state.reservedUntil) : undefined;
   let label: string;
-  let action: { label: string; onPress: () => void } | undefined;
+  const actions: { label: string; onPress: () => void; secondary?: boolean }[] = [];
 
   if (state.postStatus === 'open') {
     if (need) {
       label = isOwner ? `Can ${name} help?` : 'Can you help with this?';
-      action = isOwner
-        ? { label: 'Accept help', onPress: onReserve }
-        : { label: 'I can help', onPress: onOffer };
+      actions.push(
+        isOwner
+          ? { label: 'Accept help', onPress: onReserve }
+          : { label: 'I can help', onPress: onOffer },
+      );
+    } else if (state.pickupStatus === 'released') {
+      label = 'Hold ended.';
+      if (isOwner) actions.push({ label: 'Reserve', onPress: onReserve });
     } else {
       label = isOwner ? `Reserve for ${name}` : 'Waiting for the giver.';
-      if (isOwner) action = { label: 'Reserve', onPress: onReserve };
+      if (isOwner) actions.push({ label: 'Reserve', onPress: onReserve });
     }
   } else if (state.postStatus === 'reserved') {
     if (need) {
       label = isOwner ? `${name} is helping you.` : 'You’re helping with this.';
-      if (isOwner && state.pickupStatus) action = { label: 'Confirm help', onPress: onConfirm };
+      if (isOwner && state.pickupStatus) actions.push({ label: 'Confirm help', onPress: onConfirm });
     } else {
-      label = isOwner ? `Reserved for ${name}` : 'Reserved for you';
-      if (isOwner && state.pickupStatus) action = { label: 'Confirm pickup', onPress: onConfirm };
+      label = isOwner
+        ? `Reserved for ${name}`
+        : holdTime
+          ? `Yours until ${holdTime}.`
+          : 'Reserved for you';
+      if (isOwner && state.pickupStatus) actions.push({ label: 'Confirm pickup', onPress: onConfirm });
+      if (isOwner && state.canExtend) actions.push({ label: 'Extend', onPress: onExtend, secondary: true });
     }
     if (!state.pickupStatus) label = need ? 'Someone else is helping.' : 'Reserved for someone else.';
   } else if (state.postStatus === 'picked_up') {
     label = need ? 'Help confirmed.' : 'Marked as picked up';
     const canThank = need ? isOwner : !isOwner;
-    if (state.pickupStatus && canThank && !thanked) action = { label: 'Say thanks', onPress: onThanks };
+    if (state.pickupStatus && canThank && !thanked) actions.push({ label: 'Say thanks', onPress: onThanks });
   } else {
     label = need ? 'This request has expired.' : 'This give has expired.';
   }
@@ -443,19 +500,21 @@ function PickupBar({
       <AppText size="small" style={styles.pickupLabel}>
         {label}
       </AppText>
-      {action ? (
+      {actions.map((item) => (
         <Pressable
           accessibilityRole="button"
           disabled={blocked || busy}
-          onPress={action.onPress}
+          key={item.label}
+          onPress={item.onPress}
           style={({ pressed }) => [
             styles.pickupAction,
+            item.secondary && styles.pickupActionSecondary,
             (pressed || busy || blocked) && styles.pressed,
           ]}
         >
-          <AppText size="small">{busy ? 'Working…' : action.label}</AppText>
+          <AppText size="small">{busy ? 'Working…' : item.label}</AppText>
         </Pressable>
-      ) : null}
+      ))}
     </View>
   );
 }
@@ -529,6 +588,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   pickupLabel: { flex: 1 },
+  pickupActionSecondary: { backgroundColor: colors.white },
   pickupAction: {
     backgroundColor: colors.yellow,
     borderColor: colors.black,

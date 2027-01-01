@@ -21,6 +21,9 @@ type NearbyPostRow = {
   first_name: string | null;
   give_count: number;
   distance_m: number | null;
+  available_until: string | null;
+  reserved_until: string | null;
+  reserved_first_name: string | null;
 };
 
 function toNearbyPost(
@@ -42,6 +45,9 @@ function toNearbyPost(
     expiresAt: row.expires_at,
     createdAt: row.created_at,
     giveCount: row.give_count,
+    availableUntil: row.available_until ?? undefined,
+    reservedUntil: row.reserved_until ?? undefined,
+    reservedFirstName: row.reserved_first_name?.trim() || undefined,
     distanceM: origin ? row.distance_m ?? undefined : undefined,
     approximateMapPoint: origin && row.distance_m != null ? approximateMapPoint(row.id, row.distance_m, origin) : undefined,
     featured: index === 0,
