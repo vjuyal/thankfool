@@ -25,6 +25,7 @@ import {
   MyPost,
   NOTE_LIMIT,
   PostExpiryHours,
+  availableUntilChoices,
   createPost,
   getMyPosts,
   getPostingAccess,
@@ -67,6 +68,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [expiryHours, setExpiryHours] = useState<PostExpiryHours>(24);
+  const [availableUntil, setAvailableUntil] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
   const [locationOff, setLocationOff] = useState(false);
@@ -143,6 +145,7 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
         note,
         photos,
         expiryHours,
+        availableUntil,
       });
       if (postId) router.push({ pathname: '/detail/[id]', params: { id: postId } });
     } catch (submitError) {
@@ -242,6 +245,25 @@ function PostScreen({ initialKind }: { initialKind: PostKind }) {
               ))}
             </View>
           </View>
+
+          {kind === 'give' ? (
+            <View style={styles.section}>
+              <AppText size="small" tone="muted">
+                GOOD UNTIL
+              </AppText>
+              <View style={styles.wrap}>
+                {availableUntilChoices().map((choice) => (
+                  <Chip
+                    icon={Clock3}
+                    key={choice.label}
+                    label={choice.label}
+                    onPress={() => setAvailableUntil(choice.value)}
+                    selected={availableUntil === choice.value}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>

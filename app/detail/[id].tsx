@@ -34,10 +34,10 @@ import {
   categoryIcons,
 } from '@/src/components';
 import {ConfirmSheet} from '@/src/components/ConfirmSheet';
-import { NOTE_LIMIT, updateOwnPost } from '@/src/lib/posts';
+import { NOTE_LIMIT, renewOwnPost, updateOwnPost } from '@/src/lib/posts';
 import { useAuth } from '@/src/lib/auth';
 import { confirmPickup, getOrCreateChat, getReservedChat } from '@/src/lib/chat';
-import { formatDistance } from '@/src/lib/format';
+import { formatDistance, formatHoldUntil } from '@/src/lib/format';
 import { RemovedPost, getNearbyPost } from '@/src/lib/nearby';
 import { requireVerification } from '@/src/lib/onboarding';
 import { removalMessage } from '@/src/lib/report-reasons';
@@ -59,6 +59,9 @@ export default function DetailScreen() {
   const [editing,setEditing]=useState(false);
   const [draft,setDraft]=useState('');
   const [removing,setRemoving]=useState(false);
+  const [lettingGo,setLettingGo]=useState(false);
+  const [renewBusy,setRenewBusy]=useState(false);
+  const [renewed,setRenewed]=useState(false);
   const [saving,setSaving]=useState(false);
 
   const [openingChat, setOpeningChat] = useState(false);
@@ -78,7 +81,7 @@ export default function DetailScreen() {
     useCallback(() => {
       if (restoring || !id) return;
       let active = true;
-      setUnavailable(false);setPhotoFailed(false);setEditing(false);setRemoving(false);setSaving(false);setOpeningChat(false);setChatError(undefined);setPhotoIndex(0);
+      setUnavailable(false);setPhotoFailed(false);setEditing(false);setRemoving(false);setLettingGo(false);setRenewed(false);setSaving(false);setOpeningChat(false);setChatError(undefined);setPhotoIndex(0);
       setPost(undefined);
       setVerifiedPoster(undefined);
       setRemoved(undefined);
@@ -153,7 +156,8 @@ export default function DetailScreen() {
     );
 
   if (!post) return <LoadingState />;
-  const expired = post.status === 'expired' || (post.status === 'open' && Date.parse(post.expiresAt) <= now);
+  const goneByTime = post.availableUntil ? Date.parse(post.availableUntil) <= now : false;
+  const expired = post.status === 'expired' || goneByTime || (post.status === 'open' && Date.parse(post.expiresAt) <= now);
   if (expired && post.userId !== session?.user.id) return <Screen>
     <PageHeader title="Post" />
     <CenteredState icon={Clock3} title="Post" highlighted="expired." detail="The time to respond to this post has passed." action="Browse nearby" onAction={() => router.replace('/search')} />
@@ -168,6 +172,17 @@ export default function DetailScreen() {
       : [];
 
   const pickedUp = post.status === 'picked_up';
+  // The hold line is the only place a deadline is ever shown.
+  const holdLine = post.reservedUntil
+    ? post.reservedFirstName
+      ? `Reserved for ${post.reservedFirstName}, until ${formatHoldUntil(post.reservedUntil)}.`
+      : `Reserved until ${formatHoldUntil(post.reservedUntil)}.`
+    : undefined;
+  const remainingMs = Date.parse(post.expiresAt) - now;
+  const windowMs = Date.parse(post.expiresAt) - Date.parse(post.createdAt);
+  const showRenewal =
+    isOwnPost && post.status === 'open' && !expired && !renewed &&
+    remainingMs > 0 && remainingMs < 6 * 60 * 60 * 1000 && remainingMs < windowMs / 4;
   const canManage = isOwnPost && post.status === 'open' && !expired;
   const changePost = async (remove: boolean) => {
     if (!canManage || saving || (!remove && !draft.trim())) return;
@@ -196,6 +211,19 @@ export default function DetailScreen() {
     } finally {
       setConfirmingBusy(false);
     }
+  };
+
+  const keepLive = async () => {
+    if (renewBusy) return;
+    setRenewBusy(true);
+    setChatError(undefined);
+    try {
+      await renewOwnPost(post.id);
+      setRenewed(true);
+      setRetry(value => value + 1);
+    } catch {
+      setChatError('Could not keep this post live. Try again.');
+    } finally { setRenewBusy(false); }
   };
 
   const openChat = async () => {
@@ -278,6 +306,28 @@ export default function DetailScreen() {
       </View>
 
       <View style={{flex:1}}><ScrollView showsVerticalScrollIndicator={false} ref={detailsRef} contentContainerStyle={styles.sheetContent} style={styles.sheet}>
+        {renewed ? (
+          <AppText size="small" tone="muted">Live for another day.</AppText>
+        ) : showRenewal ? (
+          <View style={styles.renewal}>
+            <AppText size="title">Still available?</AppText>
+            <AppText size="small" tone="muted">
+              Your post is about to end. Keep it live or wrap it up.
+            </AppText>
+            <Button
+              disabled={renewBusy || postingBlocked}
+              icon={Clock3}
+              label={renewBusy ? 'Keeping it live…' : 'Yes, add 24 h'}
+              onPress={() => void keepLive()}
+            />
+            <Button
+              disabled={renewBusy}
+              label="No, it's gone"
+              onPress={() => setLettingGo(true)}
+              variant="white"
+            />
+          </View>
+        ) : null}
         <View style={styles.chips}>
           <DetailChip
             icon={CategoryIcon}
@@ -287,7 +337,6 @@ export default function DetailScreen() {
           {post.timeLeft ? <DetailChip icon={Clock3} label={post.timeLeft} /> : null}
           {post.urgency ? <UrgencyBadge label={post.urgency} showIcon={false} /> : null}
           {expired?<DetailChip label="Expired" />:null}
-          {post.status === 'reserved' ? <DetailChip label="Reserved" selected /> : null}
           {pickedUp ? <DetailChip label="Picked up" /> : null}
         </View>
         <View onLayout={event=>setNoteOffset(event.nativeEvent.layout.y)} style={styles.titleBlock}>
@@ -296,6 +345,11 @@ export default function DetailScreen() {
             <AppText style={styles.description}>{post.description}</AppText>
           ) : null}
         </View>
+        {holdLine ? (
+          <AppText size="small" style={styles.holdLine}>
+            {holdLine}
+          </AppText>
+        ) : null}
         <View style={styles.divider} />
         <Pressable
           disabled={isOwnPost}
@@ -385,6 +439,17 @@ export default function DetailScreen() {
         </View>
       </View>
       </View><ConfirmSheet
+        action="It's gone"
+        cancelLabel="Keep it"
+        detail="It disappears from Nearby. The chat stays."
+        destructive
+        icon={Trash2}
+        onClose={() => setLettingGo(false)}
+        onConfirm={() => { setLettingGo(false); void changePost(true); }}
+        open={lettingGo}
+        pending={saving}
+        title="Let it go?"
+      /><ConfirmSheet
         action="Confirm"
         cancelLabel="Not now"
         detail={post.kind === 'need'
@@ -509,6 +574,15 @@ const styles = StyleSheet.create({
     borderWidth: border.width,
   },
   titleBlock: { gap: spacing.xs },
+  holdLine: { color: colors.bodyMuted },
+  renewal: {
+    backgroundColor: colors.white,
+    borderColor: colors.outlineVariant,
+    borderRadius: radius.lg,
+    borderWidth: border.width,
+    gap: spacing.xs,
+    padding: spacing.md,
+  },
   detailTitle: { fontSize: 26, lineHeight: 32 },
   description: { color: colors.bodyMuted },
   divider: { backgroundColor: colors.outlineVariant, height: border.width },

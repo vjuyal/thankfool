@@ -18,7 +18,27 @@ export type PostDraft = {
   note: string;
   expiryHours: PostExpiryHours;
   photos: ImagePickerAsset[];
+  availableUntil?: string;
 };
+
+export type AvailableUntilChoice = { label: string; value?: string };
+
+// Two plain cut-offs, using the same 8am and 8pm boundaries the hold clock
+// already speaks in. A time less than an hour away is not worth offering.
+export function availableUntilChoices(now = new Date()): AvailableUntilChoice[] {
+  const tonight = new Date(now);
+  tonight.setHours(20, 0, 0, 0);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(8, 0, 0, 0);
+
+  const choices: AvailableUntilChoice[] = [{ label: 'No cut-off' }];
+  if (tonight.getTime() - now.getTime() > 60 * 60 * 1000) {
+    choices.push({ label: '8pm tonight', value: tonight.toISOString() });
+  }
+  choices.push({ label: '8am tomorrow', value: tomorrow.toISOString() });
+  return choices;
+}
 
 export type MyPost = {
   id: string;
@@ -31,6 +51,7 @@ export type MyPost = {
   status: string;
   expiresAt: string;
   createdAt: string;
+  availableUntil?: string;
 };
 
 type MyPostRow = {
@@ -44,6 +65,7 @@ type MyPostRow = {
   status: string;
   expires_at: string;
   created_at: string;
+  available_until: string | null;
 };
 
 export async function getPostingAccess(): Promise<boolean> {
@@ -129,6 +151,7 @@ export async function createPost(draft: PostDraft) {
       photo_urls: uploaded.urls,
       status: 'open',
       expires_at: expiresAt,
+      available_until: draft.availableUntil ?? null,
       location: `POINT(${position.lng} ${position.lat})`,
     })
     .select('id')
@@ -149,7 +172,7 @@ export async function getMyPosts(): Promise<MyPost[]> {
 
   const { data, error } = await supabase
     .from('posts')
-    .select('id, kind, category, note, photo_url, status, expires_at, created_at, removed_at, removal_reason')
+    .select('id, kind, category, note, photo_url, status, expires_at, created_at, available_until, removed_at, removal_reason')
     .eq('user_id', session.user.id)
     .order('created_at', { ascending: false });
   if (error) throw error;
@@ -165,9 +188,18 @@ export async function getMyPosts(): Promise<MyPost[]> {
     status: post.status,
     expiresAt: post.expires_at,
     createdAt: post.created_at,
+    availableUntil: post.available_until ?? undefined,
   }));
 }
 
+
+// Keep a post that is about to end alive for another day. The prompt on the
+// owner's own post is the only caller.
+export async function renewOwnPost(id: string) {
+  if (!(await currentSession())) throw new Error('Sign in to keep your post live.');
+  const { error } = await supabase.rpc('renew_own_post', { post_id: id });
+  if (error) throw error;
+}
 
 // Expire the listing without deleting existing conversations or moderation history.
 export async function updateOwnPost(id: string, note: string | null) {
